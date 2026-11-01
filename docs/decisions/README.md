@@ -12,6 +12,7 @@
 | [D-233](D-233-media-stream-duration.md) | 容器时长取最长流（通常音频）——按时长算画面的事必须问**视频流** | `tests/test_producer_assemble.py` + `tests/test_media_stream_duration.py` | 2026-10-19 |
 | [D-234](D-234-translation-decode-loop.md) | 机翻的重复短语是**解码退化**不是脏数据；护栏放引擎出口，三层：参数 + 折叠 + 密度截断 | `tests/test_translate_engine.py` | 2026-10-25 |
 | [D-235](D-235-ass-wrap-and-srt-contract.md) | libass 不给无空格中文折行（句块叠行、两端被裁）；ASS 回喂 `srt_to_ass` 会静默擦掉字幕——预折行 + SRT 契约 | `tests/test_producer_assemble.py` + `tests/test_pipeline_governance.py` | 2026-10-25 |
+| [D-236](D-236-hub-is-a-control-plane.md) | 平台 Hub 是**控制面**不是运行时：只读消费 Arborist、四态判别联合、`arborist/` 独立门禁 | `tests/test_hub_*.py` + `tests/test_platform_boundaries.py` + `HubPage.test.tsx` | 2026-11-01 |
 | ~~D-001…D-230~~ | [`../archive/DECISIONS.md`](../archive/DECISIONS.md) | — | 2026-10-17 前 |
 
 ## 编号规则
@@ -83,6 +84,16 @@
 | D-235 | retranslate 改回预转 ASS 交 compose | 1 red |
 | D-235 | 硬断行只按换行分段（不认 `\N`） | 1 red |
 | D-235 | 超宽连写块不再硬切 | 1 red |
+| D-236 | Hub 客户端去掉 `X-Arbor` 请求头 | 6 red |
+| D-236 | Hub 映射透传 `icon` 与完整 `repoDir` | 2 red |
+| D-236 | Hub 删掉动作白名单判断 | 4 red |
+| D-236 | Hub 加一行 `from backend.pipeline import steps` | 1 red（import 阻断器） |
+| D-236 | Hub 客户端失败重试到 3 次 | 2 red |
+| D-236 | Hub 页不可达时渲染空列表 | 2 red |
+| D-236 | Hub 页吞掉派发失败（不 toast） | 1 red |
+| D-236 | `parseManifest` 拒绝 `[hertz]` 段 | 2 red（arborist） |
+| D-236 | 从 `zh.json` 删掉一个 reason 文案 | 1 red |
+| D-236 | Hub 客户端加一行 `import subprocess` | 1 red |
 
 > compose 的判据曾写错过一版：量的是成片**视频流**长度，而缺陷撑长的是**音频**，
 > 于是变异打不红。改成量两条流**之差**才咬住——判据测错了东西等于没有判据。

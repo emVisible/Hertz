@@ -5,27 +5,32 @@
 
 ## 版本
 
-- 当前版本：**0.37.0** · tag `v0.37.0`（2026-10-18）。六处一致：
-  `backend/config.py:APP_VERSION`、`pyproject.toml`、`package.json`、
+- 当前版本：**0.38.0** · tag **未打**（改动已在 `feat/arborist-platform` 分支，未提交/未推送）。
+  六处一致：`backend/config.py:APP_VERSION`、`pyproject.toml`、`package.json`、
   `frontend/package.json`、`electron/package.json`（`test_version_drift.py` 守这五处）
   + `uv.lock` 项目自身那条（靠 `uv sync`）
-- 发版门禁：`scripts/release-check.sh` **PASS**（源码 9 步 → 重建固化包 → 产物级门禁）
-- `[Unreleased]` 已重开为空
+- 上一个已发版：0.37.0（tag `v0.37.0`，2026-10-18）
 - 恢复点 tag：`pre-docs-shuffle-2026-10-17`（文档治理前的 `5201377`）
 
 ## 当前阶段
 
-**0.37.0 已发布**。本阶段交付：MD Studio 第三批（Shiki 高亮 / Mermaid / CSS / PDF 导出）、
-微信·知乎粘贴修复、两处真实缺陷定性（D-231 配置钉子 / D-232 缓存判同）、文档体系治理、
-`dev.sh` 观察面收窄。**下一阶段待点单**：Electron 大版本升级（唯一的高危待办）、MD Studio
-下一批候选（图床 / 掘金头条 / 反向导入）。
+**平台化第一期（M0+M1）已交付，产品版本 0.38.0。** 总体方案见
+[`docs/specs/2026-11-01-hertz-platform-refactor.md`](docs/specs/2026-11-01-hertz-platform-refactor.md)；
+Hub 的边界与契约见 [`docs/HUB.md`](docs/HUB.md)，取舍见
+[`docs/decisions/D-236-hub-is-a-control-plane.md`](docs/decisions/D-236-hub-is-a-control-plane.md)。
 
-活跃分支：`main`。
+已落地：`arborist/` 源码进仓（基线 `820d79b`，**独立 pnpm 项目 + 独立门禁**）、
+`backend/hub/` + `/api/hub` 两个端点、`/hub` 页面、依赖禁令的行为级判据、
+跨语言契约夹具 `fixtures/platform/`。**下一步是 M2（最小 SDK + Axiforge 可选桥）**，
+不是 M3/M4；M2 之前不要动 `[hertz]` 段的语义。
+
+活跃主线：`main`；当前工作分支：`feat/arborist-platform`。Electron 大版本升级仍是独立高危待办。
 
 ## 最近变更
 
 | 提交 | 变了什么 |
 |---|---|
+| **未提交** | **平台化 M0+M1**：Hub 只读接入 Arborist（`/api/hub` + `/hub` 页）、`arborist/` 进仓但独立发布与独立门禁、依赖禁令做成 import 阻断判据、契约夹具三方共享；判据 47 条、成对变异 8 组全红（D-236）。版本 0.38.0 |
 | `72a551f`…`7313b00` | **仓库清偿批次**（6 提交，三路审计驱动）：P0 卫生清偿（说谎注释/死代码/mdcore 出口收窄/测试 4 删 2 放松）→ monoline ffmpeg 样板收敛 + concat 下沉 → registry tick 合并 → MD_STUDIO.md 叙事压缩（524→477 行）→ **pytest 全量 256s→120s**（字体子集替身 + ffmpeg marker 快速档 96s） |
 | `7d33b3d` | 字幕重复短语是 ct2 解码退化——参数+折叠+密度三层护栏（D-234） |
 | `0.37.0` | **发版**：六处版本对齐、CHANGELOG 收口、产物级门禁 `release-check.sh` 全绿 |
@@ -39,7 +44,19 @@
 
 ## 门禁现状
 
-`bash scripts/verify.sh` 全量 **EXIT=0**，共 **9 步**：文档链接 → ruff → pytest **864（约 2 分钟）** → mdcore tsc → mdcore **441** → 前端 tsc → 前端 **379** → vite build → **18 张排版基线**（0.5% 阈值）。日常快速迭代：`uv run pytest -m "not ffmpeg" -q`（780 条 / 92s，真 ffmpeg 家族分层）。
+`bash scripts/verify.sh --quick`（2026-11-01，16 分钟）**EXIT=1，卡在第 7 步的一条超时**：
+
+- 全绿：文档链接 → ruff → pytest **901（2 分 48 秒）** → mdcore tsc → mdcore **441** → 前端 tsc
+- 第 7 步前端 vitest **386/387**：`mdstudio/AsyncRenderWiring.test.tsx`「Shiki 二次 pass 宿主接线」
+  在 4 worker 下 **30s 超时**（`testTimeout` 就是 30s）。**单跑 8/8 通过**（30s 跑完 8 条），
+  该文件把 `react-i18next` 整个 mock 掉、也不 import `AppShell`——**与本次改动无交集**；
+  同形状记在 `AGENTS.md` §3.9。未放宽任何断言，也未调 `testTimeout`。
+  证据：`npx vitest run --maxWorkers=1` → **56 文件 / 387 条全绿**（10 分钟）。
+  也就是说这是**本机 4 worker 争抢**下的超时，不是逻辑失败；机器空闲时门禁应能全绿。
+- 第 8 步前端 build 单独跑**通过**（10.6s）；第 9 步排版基线 `--quick` 跳过
+- Arborist 独立门禁：`typecheck` / `test`（**44 条**）/ `build` **全绿**
+
+日常快速迭代：`uv run pytest -m "not ffmpeg" -q`（真 ffmpeg 家族分层）。
 
 ## 已知风险
 
@@ -51,10 +68,14 @@
 | 素材「音频比画面长」 | **全族已修**（assemble/cover/phash/compose 四处）。素材侧仍会产生这种文件，现在它只会让成片变短，不会再变成黑屏、黑封面或丢哈希 | `backend/pipeline/producers/assemble.py` 与 `CHANGELOG` |
 | 机翻字幕重复短语 | **已修**（解码参数 + 折叠 + 密度截断三层，D-234）。**已产出的坏字幕不会自愈**——重跑该条 `retranslate` 才换新；阈值 0.35 依赖当前模型分布，换模型须重测两族密度 | `tests/test_translate_engine.py`（13 条，五组变异） |
 | 旧日志 `logs/`（15MB） | **已清理**（09:51 后停写、0 跟踪文件） | 日志改道 `data/logs/`；`mdsea/` 48MB 参考材料已移出仓库到 `~/Code/_refs/` |
+| 平台化只到 M1 | **能力边界，不是缺陷**：Hub 只读 + 只有 `open` 一个动作；没有 SDK、没有配对鉴权、没有跨应用联动。新应用接入仍需手写 `app.toml`，且动作白名单要人工加 | `docs/HUB.md` §7、D-236 |
+| Arborist 依赖装不进根 workspace | **已知代价**：`arborist/` 是独立 pnpm 项目，`verify.sh` 不覆盖它；换机器验收要单独跑三件套（`--ignore-workspace`，踩坑记录在 `AGENTS.md` §3.14） | D-236「代价」 |
 
 ## 待办（谁手里）
 
 **你（需要人工）**
+- 走一遍 `/hub` 页的观感：Arborist 开着（有成员、有降级）与关掉（不可达）两种状态——
+  自动化只证了「三态说得清」，排版与密度只有人眼能确认
 - 走一遍 `docs/MD_STUDIO_TEST_SHEET.md`，重点是微信/知乎粘贴观感与四个导出按钮
 - 注册 Reddit OAuth 凭证并填进设置页——情感文字产线可能是它的先决条件
   （`docs/ROADMAP.md`「已知缺口」有量化依据：全库 selftext 0/5281 非空）
@@ -62,6 +83,8 @@
 - 合规词表调校（`packages/mdcore/src/compliance/wordlists.ts`，红线是主编口径）
 
 **我（等点单）**
+- **M2：最小 SDK + Axiforge 可选桥**——按 spec §7 M2 的验收做：只含平台类型/版本协商/契约校验器，
+  依赖检查证明它不依赖 React/Electron/Tauri/FastAPI/内容业务；`[hertz]` 段的语义在这一步才落地
 - **monoline 编辑卡顿（产品侧）**：每编辑一拍触发 17.8MB VF 字体真子集化，实测 4.8s 纯 CPU/次——测试侧已替身，产品侧待修（字形集缓存/静态实例化，见 CHANGELOG 2026-10-25 条目）
 - **PlansPage 状态重组（37 个平行 useState → 按 8 实体对象化）**：页面零测试护栏，动前先补最小行为测试
 - Electron 37 → 41+ 升级（壳 + 打包 + 全回归）——高危待办
@@ -70,4 +93,8 @@
 
 ## 规模数字（改动后应重新核对）
 
-跟踪文件 **851**（docs 39：活跃 15 · 归档 24）· 顶层目录 10 · 根级 md 5 · pytest 864 · mdcore 441 · 前端 379 · 排版基线 18 张 · 门禁 9 步
+跟踪文件 **851**（docs 39：活跃 15 · 归档 24）· 顶层目录 12（新增 `arborist/` `fixtures/`）·
+根级 md 5 · pytest **901** · mdcore **441** · 前端 **387** · 排版基线 18 张 · 门禁 9 步 +
+Arborist 独立门禁 3 步（typecheck / test 44 / build）
+
+> 本轮新增的 21 个文件尚未 `git add`，所以「跟踪文件 851」还没变；提交后应重算。

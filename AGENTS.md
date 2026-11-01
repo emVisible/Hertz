@@ -9,10 +9,13 @@ Hertz = 本地优先的 AI 内容工作台。Electron 壳 + FastAPI 后端 + Rea
 
 ```
 backend/     FastAPI（Python 3.12，uv 管理，端口 8787）
+  backend/hub/      平台 Hub（只读消费 Arborist；**不许 import 业务模块**，见不变量 10）
 frontend/    React + Vite（端口 3000）
 packages/mdcore/  排版内核：markdown-it 管线、主题、微信/知乎/小红书产物层
 electron/    壳（开发态连 :8787；打包态拉起冻结后端 electron/backend-dist）
-tests/       pytest（864）；packages 与 frontend 各有自己的 vitest
+arborist/    Arborist SDK + Lifecycle 源码：**独立 pnpm 项目、独立发布、独立门禁**（不在根 workspace）
+fixtures/    跨语言契约夹具（pytest 与 arborist 的 vitest 同时读，改形状两边都红）
+tests/       pytest（899）；packages 与 frontend 各有自己的 vitest
 data/        用户数据（2.4GB，**别删、别提交**）
 ```
 
@@ -38,6 +41,12 @@ pnpm --filter @hertz/mdcore test                       # mdcore
 pnpm --filter hertz-frontend test                      # 前端
 ```
 
+**Arborist 是独立门禁**（不在根 workspace，`verify.sh` 不覆盖它）：
+
+```bash
+cd arborist && pnpm typecheck && pnpm test && pnpm build    # 首次先 --ignore-workspace 装依赖，见坑 14
+```
+
 **改代码前先跑一遍相关的那一步**；提交前跑 `--quick`，发版前跑全量。
 
 ## 2. 不变量（破了就是 bug，不是风格问题）
@@ -53,6 +62,7 @@ pnpm --filter hertz-frontend test                      # 前端
 | 7 | **判"内容变没变"要判内容**：缓存键是内容哈希时，任何"比数量/长度"的判同都是错的 | `mermaidCacheSignature` + `AsyncRenderWiring.test.tsx` 源码级守卫 |
 | 8 | **异步富集（Shiki / Mermaid）接同步渲染管线**：先出 hljs 产物再升级、失败保留旧产物且失败可见 | mdcore `theme/shiki.test.ts`、`theme/mermaid.test.ts` |
 | 9 | **机翻不许带解码退化循环**：字幕里出现「正在 正在 正在」是 ct2 解码退化，不是脏素材也不是清洗链拼接 | `tests/test_translate_engine.py`（13 条，五组变异） |
+| 10 | **平台 Hub 不许反向依赖内容业务**：`backend/hub/**` 不 import pipeline/monoline/采集/发布/领域模型/调度，也不 import `sqlalchemy`/`alembic`；业务模块不得 import `backend.hub` | `tests/test_platform_boundaries.py`（子解释器里装 import 阻断器再 import，带「阻断器真的拦得住」的对照组） |
 
 ## 3. 已经踩过的坑（每条都有判据了，别踩回去）
 
@@ -69,6 +79,7 @@ pnpm --filter hertz-frontend test                      # 前端
 11. **配置项写错地方会被静默忽略**：`asyncUtilTimeout` 是 **@testing-library** 的键，第一版误写进 `vite.config.ts` 的 `test` 里——不报错、不生效，超时照旧，于是"看起来改了但没用"。改超时配置时**必须用压测证明它生效了**（8 个 CPU burner 压着跑，之前必红之后必绿才算数）。
 12. **报「字幕有重复短语」先剥离定位，别先改清洗链**（判据：`tests/test_translate_engine.py`）：一层层剥——ASR 源文 → 引擎原始返回 → 清洗链，哪层第一次出现重复就修哪层。这次是 `translate_batch_local` 的**原始返回值**已经在复读，而 ct2 的默认参数本身就会退化（11 条源文 10 条超标，连正常句子也中），`max_decoding_length=256` 还会把长输出顶断在半句上。护栏修在引擎出口（两处调用路径一并覆盖），三层各有各的判据——见 D-234。
 13. **烧录字幕的缺陷画布上看不见，只有产物层看得见**（判据：`tests/test_producer_assemble.py` 含烧黑场像素级留白 + 非空自检；`tests/test_pipeline_governance.py` retranslate 交 `.srt` 断言）：libass 对**无空格中文不折行**（WrapStyle 0/1/2 实测同一张图），句块叠行、两端被裁；把 ASS 回喂 `srt_to_ass` 会被当 SRT 解析出 0 条 Dialogue、空壳覆写好字幕。折行做在生成侧、SRT 契约不许破——见 D-235。
+14. **在 `arborist/` 里跑 `pnpm install` 会装到 Hertz 工作区**（这条踩过）：根目录有 `pnpm-workspace.yaml`，pnpm 会一路向上找到它，把这次安装当成「装 Hertz 工作区」，于是 `arborist/node_modules` **一直是空的**，而报错形状是「vitest/tsc 找不到」——与真正的原因隔着两层。必须加 `--ignore-workspace`（外加 `ELECTRON_SKIP_BINARY_DOWNLOAD=1` 省掉 100MB+ 的 Electron 二进制，三件套用不到它）。
 
 ## 4. 别动
 

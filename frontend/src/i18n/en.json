@@ -15,7 +15,8 @@
     "queue": "Queue",
     "cost": "Costs",
     "monoline": "Script to Film",
-    "mdstudio": "MD Studio"
+    "mdstudio": "MD Studio",
+    "hub": "Platform"
   },
   "mdstudio": {
     "new": "New",
@@ -1944,5 +1945,52 @@
     "densityIntense": "Intense",
     "brandBgm": "Default BGM (auto-attached to new jobs)",
     "beatVoice": "Voice…"
+  },
+  "hub": {
+    "title": "Platform",
+    "subtitle": "Only app status and entry points live here. The Hub is a control plane, not a runtime: quitting Hertz stops no standalone app and touches none of their data.",
+    "refresh": "Refresh",
+    "open": "Open",
+    "self": "This app",
+    "emptyTitle": "No apps registered yet",
+    "emptyHint": "Drop an app.toml into an app repo and Arborist will discover it; it shows up here.",
+    "unavailableTitle": "Arborist unreachable",
+    "unavailableHint": "The Hub is an enhancement only: all content production features keep working in this state. It recovers by itself once Arborist starts — no Hertz restart needed.",
+    "sourceUnavailable": "No source address: we do not invent one when status is unreadable.",
+    "source": "Source · {{url}}",
+    "degraded": "Some members could not be parsed; the list shows what could be.",
+    "manifestErrors": "{{count}} member manifest(s) failed to parse",
+    "statApps": "Registered",
+    "statRunning": "Running",
+    "statUnregistered": "Unregistered dirs",
+    "statContract": "Contract",
+    "type": {
+      "web": "Web",
+      "app": "Desktop",
+      "menubar": "Menu bar"
+    },
+    "state": {
+      "running": "Running",
+      "starting": "Starting",
+      "stopping": "Stopping",
+      "stopped": "Stopped",
+      "error": "Error",
+      "blocked": "Blocked",
+      "degraded": "Degraded"
+    },
+    "reason": {
+      "unknown": "Unknown reason",
+      "hub_disabled": "The Hub is disabled in settings (hub_enabled=false).",
+      "arborist_unreachable": "Cannot reach Arborist: it may not be running, or the port differs from the configured one.",
+      "arborist_timeout": "Arborist did not answer within the timeout.",
+      "arborist_forbidden": "Arborist rejected the request (missing X-Arbor header) — a Hertz-side defect.",
+      "arborist_http_error": "Arborist returned an error status.",
+      "arborist_malformed": "Arborist's response is not a parseable app list.",
+      "arborist_not_loopback": "The configured address is not loopback; the connection was refused.",
+      "arborist_partial": "Some member states could not be parsed.",
+      "app_unknown": "Arborist does not know this member.",
+      "app_invalid_id": "Invalid member id.",
+      "action_not_allowed": "This action is not authorized yet (write capabilities ship with pairing and audit)."
+    }
   }
 }

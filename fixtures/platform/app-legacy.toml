@@ -1,0 +1,12 @@
+# 旧 manifest 夹具：**没有** [hertz] 段。Arborist 必须继续按原行为管理它。
+# 任何「平台化」改动让它解析失败，都是破坏性变更（spec §4.2）。
+name   = "ametrine"
+title  = "Ametrine"
+type   = "web"
+start  = "./arborist-start.sh"
+url    = "http://127.0.0.1:8000"
+ready  = "http:/api/arbor/status"
+start_timeout_ms = 180000
+branch = "main"
+icon   = "apps/frontend/public/favicon.png"
+notes  = "本地优先 RAG 知识库"

@@ -20,6 +20,7 @@ import { ExecutionPage } from '../pages/execution/ExecutionPage'
 import { CanvasPage } from '../pages/canvas/CanvasPage'
 import { SettingsPage } from '../pages/settings/SettingsPage'
 import { CostPage } from '../pages/cost/CostPage'
+import { HubPage } from '../pages/hub/HubPage'
 import { MdStudioPage } from '../pages/mdstudio/MdStudioPage'
 
 export function AppShell() {
@@ -74,6 +75,8 @@ export function AppShell() {
     // 画布（v0.8.8：低频工具——移至素材下方，与素材/资源同域）
     { to: '/canvas', icon: 'canvas', label: t('nav.canvas'), group: 'assets' },
     // 系统（v0.8.8：设置保持在最下方——低频配置域）
+    // 平台 Hub（v0.38.0）：生态入口——只看状态与入口，不接管任何应用的运行时
+    { to: '/hub', icon: 'layers', label: t('nav.hub'), group: 'system' },
     { to: '/cost', icon: 'tag', label: t('nav.cost'), group: 'system' },
     { to: '/config', icon: 'config', label: t('nav.config'), group: 'system' },
   ]
@@ -141,6 +144,7 @@ export function AppShell() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/assets" element={<AssetsPage />} />
               <Route path="/canvas" element={<CanvasPage />} />
+              <Route path="/hub" element={<HubPage />} />
               <Route path="/config" element={<SettingsPage />} />
               <Route path="/cost" element={<CostPage />} />
               {/* v0.12：默认首页 = 看板（系统评估第一屏） */}

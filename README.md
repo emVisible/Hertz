@@ -41,6 +41,10 @@ and an installer that requires zero configuration on a fresh machine.
 **AI base layer**
 - Provider registry (OpenAI-compatible endpoints, SiliconFlow, Ollama…), role→model routing (`main` / `fast`), editable prompt template library, per-call usage tracking and monthly budget ladders
 
+**Ecosystem entry (Arborist Hub)**
+- The Platform page reads Arborist's app registry: registered apps, live status and entry points in one view, one click to open
+- The Hub is a control plane only: quitting Hertz stops no standalone app and touches none of their data; when Arborist isn't running the page says "unreachable" and everything else keeps working
+
 **Workspace**
 - Studio multi-phase orchestration, inspiration canvas, download manager & asset library with tagging
 

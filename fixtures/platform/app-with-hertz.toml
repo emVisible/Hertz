@@ -1,0 +1,12 @@
+# 新 manifest 夹具：带 [hertz] 段（spec §4.2 的扩展形态）。
+# M1 的判据只有一条：**旧解析器不许因为它而失败，新字段也不许改变既有行为**。
+# 真正的字段语义要到 M2 随最小 SDK 一起落地。
+name  = "axiforge"
+title = "Axiforge"
+type  = "app"
+open  = "com.axiforge.desktop"
+
+[hertz]
+contract = 1
+entry = "/studio/projects"
+capabilities = ["health", "deep-link"]

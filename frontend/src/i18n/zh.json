@@ -15,7 +15,8 @@
     "queue": "发布队列",
     "cost": "成本控制",
     "monoline": "文稿成片",
-    "mdstudio": "图文工坊"
+    "mdstudio": "图文工坊",
+    "hub": "平台"
   },
   "mdstudio": {
     "new": "新建",
@@ -1944,5 +1945,52 @@
     "densityIntense": "浓烈",
     "brandBgm": "默认 BGM（新作业自动挂载）",
     "beatVoice": "换音色…"
+  },
+  "hub": {
+    "title": "平台",
+    "subtitle": "这里只显示其他应用的状态与入口。Hub 是控制面，不是运行时：关掉 Hertz 不会停止任何独立应用，也不会碰它们的数据。",
+    "refresh": "刷新",
+    "open": "打开",
+    "self": "当前应用",
+    "emptyTitle": "还没有已注册的应用",
+    "emptyHint": "在应用仓库里放一份 app.toml 就会被 Arborist 发现，这里随之出现。",
+    "unavailableTitle": "Arborist 不可达",
+    "unavailableHint": "Hub 只是增强：此状态下内容生产的所有功能照常可用。启动 Arborist 后本页会自动恢复，不需要重启 Hertz。",
+    "sourceUnavailable": "未拿到来源地址：状态读不到时也不编造一个。",
+    "source": "来源 · {{url}}",
+    "degraded": "部分成员状态无法解析，列表已按可解析的部分显示。",
+    "manifestErrors": "{{count}} 份成员清单解析失败",
+    "statApps": "已注册",
+    "statRunning": "运行中",
+    "statUnregistered": "未注册目录",
+    "statContract": "契约版本",
+    "type": {
+      "web": "Web",
+      "app": "桌面",
+      "menubar": "菜单栏"
+    },
+    "state": {
+      "running": "运行中",
+      "starting": "启动中",
+      "stopping": "停止中",
+      "stopped": "未运行",
+      "error": "故障",
+      "blocked": "被拦住",
+      "degraded": "降级"
+    },
+    "reason": {
+      "unknown": "未知原因",
+      "hub_disabled": "平台 Hub 在设置里被关闭了（hub_enabled=false）。",
+      "arborist_unreachable": "连不上 Arborist：它可能没在运行，或端口与设置不一致。",
+      "arborist_timeout": "Arborist 没有在超时内应答。",
+      "arborist_forbidden": "Arborist 拒绝了请求（缺 X-Arbor 请求头）——这是 Hertz 侧的缺陷。",
+      "arborist_http_error": "Arborist 回了错误状态。",
+      "arborist_malformed": "Arborist 的响应不是可解析的应用列表。",
+      "arborist_not_loopback": "配置的地址不是本机回环地址，已拒绝连接。",
+      "arborist_partial": "部分成员状态无法解析。",
+      "app_unknown": "Arborist 不认识这个成员。",
+      "app_invalid_id": "成员 ID 非法。",
+      "action_not_allowed": "这个动作还没有被授权（写能力要等配对与审计一起交付）。"
+    }
   }
 }

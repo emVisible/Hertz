@@ -16,6 +16,7 @@ from backend.routers import (
     docs,
     downloads,
     health,
+    hub,
     layout,
     library,
     logs,
@@ -31,6 +32,7 @@ from backend.routers import (
 api_router = APIRouter(prefix="/api")
 
 api_router.include_router(health.router)
+api_router.include_router(hub.router)
 api_router.include_router(deps.router)
 api_router.include_router(ai.router)
 api_router.include_router(config.router)

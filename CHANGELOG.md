@@ -11,6 +11,43 @@
 
 ## [Unreleased]
 
+（暂无）
+
+## [0.38.0] - 2026-11-01
+
+**平台化第一期（M0+M1）：Hub 是控制面，不是运行时；Arborist 源码进仓但独立发布。**
+
+- 新增 `backend/hub/`（contract / client / service）与 `/api/hub/apps`、
+  `/api/hub/apps/{name}/{action}` 两个端点：只读消费 Arborist、只派发 `open`、四态判别联合
+- 新增 `/hub` 页面与导航项：成员、状态、入口、未注册计数；**读不到就说读不到**，不渲染空列表
+- 平台边界从注释变成判据：`backend/hub/**` 在装好 import 阻断器的子解释器里 import，
+  碰任何业务模块就 ImportError（含 `sqlalchemy`/`alembic`）
+- `arborist/` 落库 + 三方共享契约夹具 `fixtures/platform/`（旧 manifest、带 `[hertz]` 的 manifest、
+  `/api/apps` 快照）；Arborist 不并入根 pnpm workspace，作为独立门禁
+- 版本 0.37.0 → 0.38.0（六处对齐）；`docs/API_INVENTORY.md` 重生成（顺带修回一处手工追加导致的乱序）
+
+### 平台：Hertz Hub 接入 Arborist（M1）
+
+- 后端 `backend/hub/`：`contract.py`（四态 + 11 个 reason 码 + 动作白名单）、
+  `client.py`（只连回环、带 `X-Arbor`、**一次调用一次请求**、失败一律收敛成结果不抛异常）、
+  `service.py`（映射 Arborist 的 `ListResult`，裁掉绝对路径与 icon，单条坏成员只降级）。
+- 前端 `pages/hub/`：三种状态各有各的呈现——能读到、读到一部分（点出解析失败的清单）、
+  读不到（说明原因并声明内容功能不受影响）。`unavailable` 不许被画成空列表。
+- 配置 `hub_enabled` / `hub_arborist_url` / `hub_timeout_ms` / `hub_self_app`；默认值对齐
+  `~/.arborist/config.toml` 的 8790。写能力的配对与审计属 M4，本次**不开口子**。
+- 判据 49 条（backend 37 / frontend 8 / arborist 4），成对变异 10 组全红。
+  取舍与代价见 D-236，契约与边界见 `docs/HUB.md`。
+
+### 平台：依赖禁令、共享契约夹具与独立门禁（M0）
+
+- 依赖方向做成可执行判据：`tests/test_platform_boundaries.py` 在子解释器里装 import 阻断器后
+  import `backend.hub`，并带对照组（`backend.pipeline` 必须导不进来）——空结果≠不存在。
+- 夹具 `fixtures/platform/`：`arbor-apps.json` 被 pytest 与 arborist 的 vitest **同时**读取，
+  谁改形状另一侧立刻红；`app-legacy.toml` / `app-with-hertz.toml` 钉住「旧清单继续可解析」。
+- Arborist 门禁独立：`ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install --ignore-workspace`
+  后跑 `typecheck && test && build`（44 条测试）。`--ignore-workspace` 不能省——根目录有
+  `pnpm-workspace.yaml`，pnpm 会一路向上找到它，把这次安装当成「装 Hertz 工作区」。
+
 ### 机翻复读护栏二轮校准——判据上线当场抓出自己的 typo，阈值夹缝重测
 
 - 清洗正则补两个真缺失字符：噪声集 `（）\(）` → `（）\(\)`、`〈><>` → `〈〉<>`——

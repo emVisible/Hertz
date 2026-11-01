@@ -88,6 +88,8 @@
 `POST /api/download/tasks/{task_id}/retry`
 `POST /api/download/tasks/{task_id}/start`
 `GET /api/health`
+`GET /api/hub/apps`
+`POST /api/hub/apps/{name}/{action}`
 `GET /api/layout`
 `POST /api/layout`
 `GET /api/layout/import/docs`
@@ -96,9 +98,9 @@
 `GET /api/layout/{layout_id}`
 `PUT /api/layout/{layout_id}`
 `POST /api/layout/{layout_id}/purge`
+`POST /api/layout/{layout_id}/restore`
 `GET /api/layout/{layout_id}/revisions`
 `POST /api/layout/{layout_id}/revisions/{seq}/restore`
-`POST /api/layout/{layout_id}/restore`
 `POST /api/library/ai-organize`
 `GET /api/library/duplicates`
 `DELETE /api/library/file`
