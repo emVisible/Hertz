@@ -30,6 +30,8 @@ from backend.hub.contract import (
 
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _HTTP_RE = re.compile(r"^https?://", re.IGNORECASE)
+#: 应用内路由（`/studio/projects`）。不是主机路径——Hub 只做形状约束，不做存在性判断。
+_ENTRY_RE = re.compile(r"^/[A-Za-z0-9/_-]{0,120}$")
 #: 本机绝对路径的几种常见根。/var 一并收进来是因为 /var/folders 是 macOS 临时目录。
 _ABS_PATH_RE = re.compile(r"(?:/Users|/home|/private|/var|/Volumes|/opt)/[^\s\"']*")
 _DETAIL_LIMIT = 200
@@ -67,6 +69,19 @@ def _map_apps(raw_apps: list, self_app: str) -> tuple[list[dict], int]:
             continue
         url = item.get("url")
         line = item.get("line")
+        # `[hertz]` 段由 Arborist 用 SDK 校验过（坏清单根本进不来），这里只做形状约束：
+        # 字符串、有上限、不认识的字段一律丢弃。能力词表不在 Python 侧再抄一份——
+        # 抄一份就多一个会漂的真相（词汇表的作者是 arborist/sdk/src/contract.ts）。
+        hertz = item.get("hertz")
+        hertz = hertz if isinstance(hertz, dict) else {}
+        raw_caps = hertz.get("capabilities")
+        capabilities = (
+            [_clip(c, 40) for c in raw_caps if isinstance(c, str)][:8]
+            if isinstance(raw_caps, list)
+            else []
+        )
+        entry = hertz.get("entry")
+        entry = entry if isinstance(entry, str) and _ENTRY_RE.match(entry) else None
         apps.append(
             {
                 "name": name,
@@ -77,6 +92,9 @@ def _map_apps(raw_apps: list, self_app: str) -> tuple[list[dict], int]:
                 # 前端 window.open 就成了任意协议发射器。
                 "url": url if isinstance(url, str) and _HTTP_RE.match(url) else None,
                 "line": _clip(line) if isinstance(line, str) and line else None,
+                # 平台增强：没有 [hertz] 的成员这里是空数组/None，界面据此不显示徽标。
+                "capabilities": capabilities,
+                "entry": entry,
                 "is_self": name == self_app,
                 # icon 刻意不映射：跨进程的绝对路径既不可用也不该外泄。
             }

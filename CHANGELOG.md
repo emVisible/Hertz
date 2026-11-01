@@ -13,6 +13,42 @@
 
 （暂无）
 
+## [0.39.0] - 2026-11-01
+
+**平台化第二期（M2）：最小 SDK + `[hertz]` 段落地 + Axiforge 接入。契约从「夹具」变成「可校验」。**
+
+- 新增 `arborist/sdk`（`@arborist/sdk`）：词汇表、四态 `CapabilityResult`、契约协商、manifest
+  校验器。**零运行时依赖**，不含 fetch/fs/child_process——传输归应用自己选（D-237）
+- `[hertz]` 段有了语义：`contract`（整数、只增不改）、`entry`（应用内绝对路径）、`capabilities`
+  （只接受 `health`/`deep-link`；`notify`/`files`/`ai-text` 是预留，用专门原因码拒绝）
+- 注册表**解析时**就校验：坏清单变成解析错误（错误串带 `app=` 与 `capability=`），
+  不再等到有人打开 Hub 才发现；解析结果随 `AppView.hertz` 走到 Hub，`/hub` 页显示能力徽标
+- Axiforge 首次接入：仓根 `app.toml` + 可选桥接（声明身份/入口/能力；导入无 I/O、
+  一次调用一次请求、探测失败不影响核心创作与 `.axsp` 往返）
+- 旧 manifest 一律照旧工作：没有 `[hertz]` 段是**合法状态**，只登记不增强
+
+### 平台：最小 SDK（M2）
+
+- `arborist/sdk/src/`：`contract.ts`（词汇表 + 四态 + 协商）、`validate.ts`（校验器，读与判分离）、
+  `index.ts`（唯一出口）。`package.json` 无 `dependencies`、无 `peerDependencies`
+- 判据 21 条：`dependency-guard`（依赖为空、源码只许相对 import、无 fetch/fs）、
+  `manifest-validate`（旧清单合法、未知/预留能力、深链入口、契约更新、坏形状不抛异常）
+- 三个消费者各一个垫片接源码（`arborist/src/shared/sdk.ts`、`frontend/src/core/arboristSdk.ts`、
+  Axiforge `apps/web/src/shared/platform/arboristSdk.ts`）——为什么不走包依赖见 D-237
+- `arborist/vitest.config.ts` 把 `sdk/tests` 并入同一条门禁：`pnpm test` 跑 69 条
+  （Lifecycle 48 + SDK 21），避免 SDK 以「这次没动它」为由被跳过
+
+### 平台：`[hertz]` 段与 Axiforge 桥接（M2）
+
+- 注册表：`parseManifest` 调 `validateHertzSection` + `readHertzSection`；`AppView` 增加可选
+  `hertz`（只加不改，旧成员的该字段是 `undefined`）
+- Hub：`/api/hub/apps` 转发 `capabilities` 与 `entry`，但只做形状约束（字符串、≤8 项、≤40 字符、
+  路由必须以 `/` 开头）——能力词表不在 Python 侧再抄一份
+- Axiforge：`app.toml`（`com.axiforge.desktop`、`/studio/projects`）+ `arboristBridge.ts`
+  （`probeHub` 单次 800ms 探测、四态返回、永不抛）+ 10 条判据（导入无 I/O、不重试、
+  两种 Hub 状态下规则引擎产出逐字节一致）
+- 成对变异 5 组全红（预留能力判成未知 / SDK 引 react / 注册表跳过校验 / 伪造默认能力 / 桥接重试）
+
 ## [0.38.0] - 2026-11-01
 
 **平台化第一期（M0+M1）：Hub 是控制面，不是运行时；Arborist 源码进仓但独立发布。**

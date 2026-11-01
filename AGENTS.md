@@ -13,7 +13,8 @@ backend/     FastAPI（Python 3.12，uv 管理，端口 8787）
 frontend/    React + Vite（端口 3000）
 packages/mdcore/  排版内核：markdown-it 管线、主题、微信/知乎/小红书产物层
 electron/    壳（开发态连 :8787；打包态拉起冻结后端 electron/backend-dist）
-arborist/    Arborist SDK + Lifecycle 源码：**独立 pnpm 项目、独立发布、独立门禁**（不在根 workspace）
+arborist/    Arborist Lifecycle 源码：**独立 pnpm 项目、独立发布、独立门禁**（不在根 workspace）
+arborist/sdk/      平台契约最小 SDK（@arborist/sdk，零运行时依赖）；它的判据并进 arborist 的 vitest
 fixtures/    跨语言契约夹具（pytest 与 arborist 的 vitest 同时读，改形状两边都红）
 tests/       pytest（899）；packages 与 frontend 各有自己的 vitest
 data/        用户数据（2.4GB，**别删、别提交**）
@@ -45,7 +46,12 @@ pnpm --filter hertz-frontend test                      # 前端
 
 ```bash
 cd arborist && pnpm typecheck && pnpm test && pnpm build    # 首次先 --ignore-workspace 装依赖，见坑 14
+# pnpm test 同时跑 Lifecycle（tests/）与 SDK（sdk/tests/），合计 69 条
 ```
+
+SDK 的消费方式是**三个垫片文件**（`arborist/src/shared/sdk.ts`、`frontend/src/core/arboristSdk.ts`、
+Axiforge 的 `apps/web/src/shared/platform/arboristSdk.ts`），不是包依赖——理由与代价见 D-237。
+别在别处再抄一条 `sdk/src` 路径，`arborist/tests/contract-fixture.test.ts` 会红。
 
 **改代码前先跑一遍相关的那一步**；提交前跑 `--quick`，发版前跑全量。
 

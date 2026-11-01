@@ -29,6 +29,21 @@
       "title": "Thistelles",
       "type": "menubar",
       "state": "stopped"
+    },
+    {
+      "name": "axiforge",
+      "title": "Axiforge",
+      "type": "app",
+      "state": "stopped",
+      "icon": "/Users/someone/Code/Axiforge/icon.png",
+      "hertz": {
+        "contract": 1,
+        "entry": "/studio/projects",
+        "capabilities": [
+          "health",
+          "deep-link"
+        ]
+      }
     }
   ],
   "errors": [

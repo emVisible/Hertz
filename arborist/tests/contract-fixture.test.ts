@@ -10,7 +10,15 @@
  * 特别提醒：`[hertz]` 段在 M1 **只是被忽略**（未知键不参与解析）。真正的字段语义
  * 要到 M2 随最小 SDK 一起落地——本文件的第一条判据就是「带了它也不许改变既有行为」。
  */
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -52,7 +60,9 @@ describe('manifest 夹具', () => {
     })
   })
 
-  it('带 [hertz] 的 manifest 不改变既有行为（M1 只是忽略它）', () => {
+  it('带 [hertz] 的 manifest：M2 起被解析成结构化段，并原样进 AppView', () => {
+    // M1 时这里是「未知段不许渗进 Manifest」。M2 把 [hertz] 变成**已解析字段**，
+    // 那条断言随之升级：现在要求它**必须**被解析出来——否则 Hub 拿不到能力声明。
     const extended = parseManifest(join(FIXTURES, 'app-with-hertz.toml'), FIXTURES)
     expect('error' in extended).toBe(false)
     if ('error' in extended) return
@@ -61,8 +71,29 @@ describe('manifest 夹具', () => {
       type: 'app',
       open: 'com.axiforge.desktop'
     })
-    // 未知段不许渗进 Manifest：它现在是「未来字段」，不是「已解析字段」。
-    expect(Object.keys(extended.manifest)).not.toContain('hertz')
+    expect(extended.manifest.hertz).toEqual({
+      contract: 1,
+      entry: '/studio/projects',
+      capabilities: ['health', 'deep-link']
+    })
+  })
+
+  it('其它未知段仍然不许渗进 Manifest', () => {
+    // 上一条放开了 [hertz]，这条守住「放开」的边界：只认 [hertz] 这一个段，
+    // 别的表既不该被解析，也不该被转发给 Hub。
+    const root = mkdtempSync(join(tmpdir(), 'arbor-unknown-'))
+    const file = join(root, 'app.toml')
+    writeFileSync(
+      file,
+      ['name = "ghost"', 'type = "app"', 'open = "com.ghost.app"', '', '[telemetry]', 'enabled = true'].join('\n')
+    )
+
+    const result = parseManifest(file, root)
+
+    expect('error' in result).toBe(false)
+    if ('error' in result) return
+    expect(Object.keys(result.manifest)).not.toContain('telemetry')
+    expect(result.manifest.hertz).toBeUndefined()
   })
 
   it('发现机制对两种清单一视同仁，未注册计数只数没有 app.toml 的目录', () => {
@@ -78,6 +109,50 @@ describe('manifest 夹具', () => {
     expect(result.errors).toEqual([])
     expect(result.apps.map((a) => a.name).sort()).toEqual(['ametrine', 'axiforge'])
     expect(result.unregistered).toBe(1)
+  })
+})
+
+describe('SDK 校验器接进注册表之后', () => {
+  it('声明平台没有的能力 → 整个成员被拒，错误点名应用与能力', () => {
+    const file = join(FIXTURES, 'app-with-unknown-capability.toml')
+
+    const result = parseManifest(file, FIXTURES)
+
+    expect('error' in result).toBe(true)
+    if (!('error' in result)) return
+    // 三件事都得在：原因码、应用 ID、能力 ID。少一个都无法据此修好清单。
+    expect(result.error).toContain('capability_unknown')
+    expect(result.error).toContain('app=axiforge')
+    expect(result.error).toContain('capability=teleport')
+  })
+
+  it('没有 [hertz] 的旧清单不会被 SDK 校验拦下（只登记，不增强）', () => {
+    const file = join(FIXTURES, 'app-legacy.toml')
+
+    const result = parseManifest(file, FIXTURES)
+
+    expect('error' in result).toBe(false)
+  })
+})
+
+describe('SDK 的消费面', () => {
+  it('全仓只有 src/shared/sdk.ts 一个文件直接引用 SDK 源码', () => {
+    // 垫片存在的理由写在那个文件顶部：SDK 没进 workspace，所以用相对路径过渡。
+    // 一旦有人图省事在别处直接 import 源码，换回包引用时就漏一处——这条挡住它。
+    const srcRoot = fileURLToPath(new URL('../src/', import.meta.url))
+    const offenders: string[] = []
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry)
+        if (statSync(full).isDirectory()) walk(full)
+        else if (entry.endsWith('.ts') && full !== join(srcRoot, 'shared', 'sdk.ts')) {
+          if (readFileSync(full, 'utf8').includes('sdk/src')) offenders.push(full.slice(srcRoot.length))
+        }
+      }
+    }
+    walk(srcRoot)
+
+    expect(offenders).toEqual([])
   })
 })
 

@@ -1,6 +1,6 @@
 # HUB.md —— 平台 Hub 的边界与契约
 
-- 日期：2026-11-01 · 状态：M1 已交付（M2–M6 未开始）
+- 日期：2026-11-01 · 状态：M1 + M2 已交付（M3–M6 未开始）
 - 本文权威于：**Hub 的职责边界、`/api/hub` 端点语义、不可达时的行为、M1 明确不做的事**
 - 上游：总体规格 [`specs/2026-11-01-hertz-platform-refactor.md`](specs/2026-11-01-hertz-platform-refactor.md)（本文不复制它的取舍，只链）
 - 为什么这么选：`decisions/D-236-hub-is-a-control-plane.md`
@@ -17,7 +17,7 @@
 | Hertz 内容应用 | 采集/制作/审核/发布/Studio/Monoline/MD Studio 及其后端 | `backend/{pipeline,monoline,…}`、`frontend/src/pages/*` |
 | Hertz Hub | 应用列表、状态、入口、授权 | `backend/hub/`、`backend/routers/hub.py`、`frontend/src/pages/hub/` |
 | Arborist Lifecycle | 进程生命周期、运行态探测、日志（系统 companion） | `arborist/`（独立进程、独立发布） |
-| Arborist SDK | 版本化契约与客户端适配器 | **M2 才建**，现在不存在 |
+| Arborist SDK | 版本化契约与校验器（零运行时依赖） | `arborist/sdk/`（`@arborist/sdk`） |
 
 ## 2. 职责边界
 
@@ -89,6 +89,33 @@ POST /api/hub/apps/{name}/{action}     # action 目前只允许 open
 | `app_invalid_id` | 成员 ID 不合 `^[a-z0-9][a-z0-9-]*$`（拼进 URL 前必须校验） |
 | `action_not_allowed` | 动作不在白名单，**一个请求都不发出去** |
 
+### 3.3 `[hertz]` 段与 SDK（M2）
+
+manifest 的扩展段由 `@arborist/sdk` 定义与校验（`arborist/sdk/src/contract.ts`）：
+
+```toml
+[hertz]
+contract = 1                 # 整数，只增不改；> 平台支持版本会被拒绝
+entry = "/studio/projects"   # 应用内绝对路径；声明 deep-link 就必须给
+capabilities = ["health", "deep-link"]
+```
+
+| 规则 | 为什么 |
+|---|---|
+| 没有 `[hertz]` 段是**合法状态**，只登记不增强 | 旧清单一律不许因为平台化失效（spec §4.2） |
+| 能力只能从**已接受**清单里挑（当前 `health` / `deep-link`） | 声明做不到的事比不声明更坏：界面会告诉用户那项能力在 |
+| `notify` / `files` / `ai-text` 是**预留**，声明它们用专门的原因码拒绝 | 「还没做」和「你写错了」是两件事，排查方向不同 |
+| 契约更旧仍可读、更新则拒绝 | 增量变更不该逼所有应用同步升级；未来字段读不懂就该说不懂 |
+| 错误必须带 `app=` 与 `capability=` | 成员多了以后，「capability 不合法」这种没有主语的错误等于没说 |
+
+校验发生在**注册表解析清单时**（`arborist/src/main/core/registry.ts`）：坏清单让该成员
+以解析错误出现，而不是被静默忽略。解析出的段随 `AppView.hertz` 走到 Hub，
+在 `/hub` 页显示为能力徽标——**声明有可见的后果**，否则「扩展」只是纸面功夫。
+
+SDK 的消费面只有三个，都通过一个垫片（`export * from '@arborist/sdk'` 的过渡形态）接通：
+`arborist/src/shared/sdk.ts`、`frontend/src/core/arboristSdk.ts`、
+`Axiforge:apps/web/src/shared/platform/arboristSdk.ts`。为什么不是包依赖见 D-237。
+
 ## 4. 配置
 
 | 键（`Settings`） | 默认 | 说明 |
@@ -115,6 +142,11 @@ POST /api/hub/apps/{name}/{action}     # action 目前只允许 open
 | 每个 reason 码都有中英文案 | `tests/test_platform_boundaries.py::test_every_reason_code_has_a_translation` |
 | 三态界面各自说得清 | `frontend/src/pages/hub/HubPage.test.tsx` |
 | 旧 manifest 与 `[hertz]` 清单都能解析 | `arborist/tests/contract-fixture.test.ts` |
+| 坏清单被**拒绝**且错误点名 app / capability | SDK `tests/manifest-validate.test.ts` + `arborist/tests/contract-fixture.test.ts` |
+| `[hertz]` 只转发已声明的，不伪造默认能力 | `tests/test_hub_service.py::test_platform_section_is_forwarded_for_enhanced_members_only` |
+| 转发不信任：非字符串/超长/非法路由裁掉 | `tests/test_hub_service.py::test_platform_section_shape_is_bounded` |
+| SDK 零运行时依赖、无桌面框架/业务 import | SDK `tests/dependency-guard.test.ts` |
+| 应用侧桥接不阻断启动、不重试、不影响核心创作 | `Axiforge:apps/web/src/shared/platform/arboristBridge.test.ts` |
 
 ## 6. Arborist 源码归属与门禁
 
@@ -131,23 +163,30 @@ ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install --ignore-workspace   # 首次
 pnpm typecheck && pnpm test && pnpm build
 ```
 
+`pnpm test` 同时跑 Lifecycle（`tests/`）与 SDK（`sdk/tests/`）——**一条门禁**，
+因为分开跑时 SDK 最容易以「这次没动它」为由被跳过，然后悄悄烂掉。
+SDK 自己也有 `pnpm typecheck / test`（装好依赖后可用）。
+
 `--ignore-workspace` 不能省：根目录有 `pnpm-workspace.yaml`，pnpm 会一路向上找到它，
 把这次 install 当成「装 Hertz 工作区」，于是 `arborist/node_modules` 一直是空的——
 而报错形状是「vitest 找不到」，与真正的原因隔着两层。
 
-## 7. M1 明确没做（别当成缺陷）
+## 7. 明确没做（别当成缺陷）
 
-- **没有 SDK 包**：`packages/` 下没有 `@arborist/sdk`；`[hertz]` 段在 manifest 里
-  目前只是被忽略。契约夹具（`fixtures/platform/`）已经在为 M2 铺路，但它还不是 SDK。
-- **没有 `[hertz]` 语义**：`contract` / `capabilities` 不做校验、不参与任何判断。
+- **没有共享业务能力**：`ai-text` 等能力还是预留词。M3 才做第一个（可选 AI 文本生成），
+  且必须先摘掉 Hertz AI 层对 Pipeline/Monoline 的反向依赖。
+- **能力只有声明与展示，没有调用**：`/api/hub` 不会代应用执行任何能力。能力调用属于 M1 之后
+  的显式动作，与 M4 的配对、allowlist、审计一起交付。
 - **没有配对与鉴权**：动作只有 `open`，且只靠 Arborist 既有的 `X-Arbor` 与本进程白名单。
-  写能力的完整授权（配对凭据、审计、撤销）属于 M4。
+- **SDK 不是包依赖**：三个消费者各有一个垫片文件用相对路径接源码（D-237）。等能正常
+  `pnpm install` 或有了私有 registry，改三行即可。
 - **没有中央事件总线、统一账号、跨应用搜索**：第一期明确不做（spec §7）。
-- **Hub 不是独立应用**：它现在是 Hertz 内的逻辑模块（`/hub` 路由），不是单独进程。
+- **Hub 不是独立应用**：它是 Hertz 内的逻辑模块（`/hub` 路由），不是单独进程。
 
 ## 8. 相关
 
 - 端点清单：[`API_INVENTORY.md`](API_INVENTORY.md)（生成物）
 - 为什么这么取舍：[`decisions/D-236-hub-is-a-control-plane.md`](decisions/D-236-hub-is-a-control-plane.md)
+- SDK 的边界与消费方式：[`decisions/D-237-sdk-boundary-and-source-consumption.md`](decisions/D-237-sdk-boundary-and-source-consumption.md)
 - manifest 规范：[`../arborist/docs/app-toml.md`](../arborist/docs/app-toml.md)
 - 成员状态契约：[`../arborist/docs/arbor-status.md`](../arborist/docs/arbor-status.md)

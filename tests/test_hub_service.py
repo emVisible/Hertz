@@ -48,10 +48,16 @@ async def test_snapshot_uses_shared_contract_fixture():
     value = result.value
     assert value["contract"] == 1
     assert value["source"] == {"name": "arborist", "base_url": "http://127.0.0.1:8790"}
-    assert [a["name"] for a in value["apps"]] == ["ametrine", "hertz", "arborist", "thistelles"]
+    assert [a["name"] for a in value["apps"]] == [
+        "ametrine",
+        "hertz",
+        "arborist",
+        "thistelles",
+        "axiforge",
+    ]
     # 当前应用标出来，界面才不用靠猜「哪个是我」。
     assert [a["name"] for a in value["apps"] if a["is_self"]] == ["hertz"]
-    assert value["totals"] == {"apps": 4, "running": 3}
+    assert value["totals"] == {"apps": 5, "running": 3}
     assert value["unregistered_count"] == 5
     assert value["manifest_errors"] == [
         {"app": "Broken", "message": "TOML 语法错误：Expected newline at line 2, column 12"}
@@ -70,7 +76,17 @@ async def test_snapshot_never_forwards_absolute_paths():
     assert "/Users" not in blob
     assert "icon" not in blob
     for app in result.value["apps"]:
-        assert set(app) == {"name", "title", "type", "state", "url", "line", "is_self"}
+        assert set(app) == {
+            "name",
+            "title",
+            "type",
+            "state",
+            "url",
+            "line",
+            "capabilities",
+            "entry",
+            "is_self",
+        }
 
 
 async def test_one_bad_member_degrades_instead_of_emptying_the_list():
@@ -81,7 +97,7 @@ async def test_one_bad_member_degrades_instead_of_emptying_the_list():
     assert result.status == "degraded"
     assert result.reason == "arborist_partial"
     assert "1" in (result.detail or "")
-    assert len(result.value["apps"]) == 3  # 其余三条照常显示
+    assert len(result.value["apps"]) == 4  # 其余四条照常显示
     assert "hertz" not in [a["name"] for a in result.value["apps"]]
 
 
@@ -102,6 +118,38 @@ async def test_member_line_with_home_path_is_scrubbed():
     result = await _service(payload).snapshot()
 
     assert result.value["apps"][0]["line"] == "索引 <path> 完成"
+
+
+async def test_platform_section_is_forwarded_for_enhanced_members_only():
+    """`[hertz]` 段（M2）：声明了就转发，没声明就是空的——**不伪造默认能力**。
+
+    伪造是这里最坏的一种错：界面会显示「这个成员支持深链」，而它根本没实现。
+    """
+    result = await _service(arbor_payload()).snapshot()
+
+    by_name = {a["name"]: a for a in result.value["apps"]}
+    assert by_name["axiforge"]["capabilities"] == ["health", "deep-link"]
+    assert by_name["axiforge"]["entry"] == "/studio/projects"
+    assert by_name["ametrine"]["capabilities"] == []
+    assert by_name["ametrine"]["entry"] is None
+
+
+async def test_platform_section_shape_is_bounded():
+    """转发不等于信任：非字符串、超长、过多、非法路由一律裁掉。"""
+    payload = arbor_payload()
+    payload["apps"][-1]["hertz"] = {
+        "contract": 1,
+        "entry": "javascript:alert(1)",
+        "capabilities": ["health", 42, "x" * 80, *[f"c{i}" for i in range(10)]],
+    }
+
+    result = await _service(payload).snapshot()
+
+    axiforge = result.value["apps"][-1]
+    assert axiforge["entry"] is None  # 不是应用内路由（更不是 js 伪协议）
+    assert len(axiforge["capabilities"]) == 8
+    assert all(isinstance(c, str) for c in axiforge["capabilities"])
+    assert all(len(c) <= 40 for c in axiforge["capabilities"])
 
 
 async def test_missing_apps_array_is_an_error_not_an_empty_list():

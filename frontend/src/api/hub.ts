@@ -5,18 +5,13 @@
  * 改这里必须同时改 contract.py，否则 `hub` 的「不可达」会在某一侧退化成空列表。
  */
 
+import type { AppType, CapabilityResult, LightState } from '../core/arboristSdk'
 import { api } from './client'
 
-export type HubStatus = 'ok' | 'degraded' | 'unavailable' | 'error'
-export type HubAppType = 'web' | 'app' | 'menubar'
-export type HubLightState =
-  | 'stopped'
-  | 'starting'
-  | 'running'
-  | 'stopping'
-  | 'error'
-  | 'blocked'
-  | 'degraded'
+/** 词汇表来自 SDK —— 状态灯与成员类型的**唯一作者**，前端不再抄一份。 */
+export type HubAppType = AppType
+export type HubLightState = LightState
+export type HubStatus = CapabilityResult<unknown>['status']
 
 export interface HubApp {
   name: string
@@ -28,6 +23,10 @@ export interface HubApp {
   line: string | null
   /** 就是当前这个应用（Hertz 内容应用）。 */
   is_self: boolean
+  /** `[hertz]` 段声明的能力（M2）。空数组 = 只登记、不增强，不是「没有能力」。 */
+  capabilities: string[]
+  /** 应用内入口（深链）。没有 `[hertz]` 段时为 null。 */
+  entry: string | null
 }
 
 export interface HubSnapshot {
@@ -40,12 +39,8 @@ export interface HubSnapshot {
   totals: { apps: number; running: number }
 }
 
-/** 与 spec §4.3 同形的能力结果。 */
-export type HubResult<T> =
-  | { status: 'ok'; value: T }
-  | { status: 'degraded'; value: T; reason: string; detail?: string }
-  | { status: 'unavailable'; reason: string; detail?: string }
-  | { status: 'error'; reason: string; detail?: string }
+/** 与 spec §4.3 同形的能力结果——直接用 SDK 的判别联合，不在这里重写一遍。 */
+export type HubResult<T> = CapabilityResult<T>
 
 export const hubApi = {
   apps: () => api.get<HubResult<HubSnapshot>>('/api/hub/apps'),

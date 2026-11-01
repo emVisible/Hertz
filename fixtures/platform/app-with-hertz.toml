@@ -1,10 +1,13 @@
-# 新 manifest 夹具：带 [hertz] 段（spec §4.2 的扩展形态）。
-# M1 的判据只有一条：**旧解析器不许因为它而失败，新字段也不许改变既有行为**。
-# 真正的字段语义要到 M2 随最小 SDK 一起落地。
+# 新 manifest 夹具：**Axiforge 真实清单的镜像**（M2 的第二个消费者）。
+# 权威在 Axiforge 仓根的 `app.toml`；这份副本给 Hertz 与 SDK 做契约测试——
+# 跨仓直接读对方的文件会让测试依赖两台机器的目录布局。
+#
+# 改这里之前先改 Axiforge 那边的 app.toml，再同步过来（否则就是两份真相）。
 name  = "axiforge"
 title = "Axiforge"
 type  = "app"
 open  = "com.axiforge.desktop"
+notes = "叙事 IR / AXS / .axsp；Tauri + SQLite，独立发布"
 
 [hertz]
 contract = 1

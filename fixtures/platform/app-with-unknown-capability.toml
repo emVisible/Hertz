@@ -1,0 +1,15 @@
+# 反例夹具：声明了平台**没有**的能力。
+#
+# 它存在的理由只有一条：契约校验器必须拒绝它，而且错误要能指出**哪个应用、
+# 哪个能力**（spec §7 M2 的验收原话）。没有这份样本，那条验收只能靠人读代码相信。
+#
+# `teleport` 是故意编的：它不在词汇表里，也不在预留名单里。
+name  = "axiforge"
+title = "Axiforge"
+type  = "app"
+open  = "com.axiforge.desktop"
+
+[hertz]
+contract = 1
+entry = "/studio/projects"
+capabilities = ["health", "teleport"]

@@ -1,8 +1,9 @@
 # Hertz 平台化重构方案
 
 - 日期：2026-11-01
-- 状态：实施中 —— M0 + M1 已交付（0.38.0，取舍见 `../decisions/D-236-hub-is-a-control-plane.md`）；
-  M2–M6 各自另立实施计划，未开始
+- 状态：实施中 —— M0 + M1 + M2 已交付（M0+M1 = 0.38.0，M2 = 0.39.0；取舍见
+  `../decisions/D-236-hub-is-a-control-plane.md` 与 `../decisions/D-237-sdk-boundary-and-source-consumption.md`）；
+  M3–M6 各自另立实施计划，未开始
 - 范围：Hertz、Arborist、Axiforge；Ametrine 仅作为后续 Web 契约验证成员
 - 本文权威于：平台化目标架构、项目职责边界、迁移顺序与阶段验收
 

@@ -377,7 +377,9 @@ export class AppManager extends EventEmitter {
       state: e.state,
       line: e.line,
       icon: this.iconOf(e.m),
-      url: e.m.type === 'web' ? e.m.url : undefined
+      url: e.m.type === 'web' ? e.m.url : undefined,
+      // 平台增强字段原样转发：Hub 靠它知道「这个成员声明了哪些能力」。
+      hertz: e.m.hertz
     }
   }
 

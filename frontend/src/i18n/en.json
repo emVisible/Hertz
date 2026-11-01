@@ -1991,6 +1991,10 @@
       "app_unknown": "Arborist does not know this member.",
       "app_invalid_id": "Invalid member id.",
       "action_not_allowed": "This action is not authorized yet (write capabilities ship with pairing and audit)."
+    },
+    "capability": {
+      "health": "Health",
+      "deep-link": "Deep link"
     }
   }
 }

@@ -13,6 +13,7 @@
 | [D-234](D-234-translation-decode-loop.md) | 机翻的重复短语是**解码退化**不是脏数据；护栏放引擎出口，三层：参数 + 折叠 + 密度截断 | `tests/test_translate_engine.py` | 2026-10-25 |
 | [D-235](D-235-ass-wrap-and-srt-contract.md) | libass 不给无空格中文折行（句块叠行、两端被裁）；ASS 回喂 `srt_to_ass` 会静默擦掉字幕——预折行 + SRT 契约 | `tests/test_producer_assemble.py` + `tests/test_pipeline_governance.py` | 2026-10-25 |
 | [D-236](D-236-hub-is-a-control-plane.md) | 平台 Hub 是**控制面**不是运行时：只读消费 Arborist、四态判别联合、`arborist/` 独立门禁 | `tests/test_hub_*.py` + `tests/test_platform_boundaries.py` + `HubPage.test.tsx` | 2026-11-01 |
+| [D-237](D-237-sdk-boundary-and-source-consumption.md) | SDK **只放契约**（零依赖、不含 fetch）；三消费者各一个垫片；`[hertz]` 在**注册表**校验 | `arborist/sdk/tests/*` + `arborist/tests/contract-fixture.test.ts` + Axiforge `arboristBridge.test.ts` | 2026-11-01 |
 | ~~D-001…D-230~~ | [`../archive/DECISIONS.md`](../archive/DECISIONS.md) | — | 2026-10-17 前 |
 
 ## 编号规则
@@ -94,6 +95,11 @@
 | D-236 | `parseManifest` 拒绝 `[hertz]` 段 | 2 red（arborist） |
 | D-236 | 从 `zh.json` 删掉一个 reason 文案 | 1 red |
 | D-236 | Hub 客户端加一行 `import subprocess` | 1 red |
+| D-237 | `isCapabilityId` 退回 `v in CAPABILITIES`（预留→未知） | 1 red |
+| D-237 | SDK 里加一行 `import type { ReactNode } from 'react'` | 1 red |
+| D-237 | 注册表删掉 `[hertz]` 校验 | 1 red |
+| D-237 | Hub 给没有 `[hertz]` 的成员伪造 `["health"]` | 1 red |
+| D-237 | Axiforge 桥接失败后重试一次 | 1 red |
 
 > compose 的判据曾写错过一版：量的是成片**视频流**长度，而缺陷撑长的是**音频**，
 > 于是变异打不红。改成量两条流**之差**才咬住——判据测错了东西等于没有判据。

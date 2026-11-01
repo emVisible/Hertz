@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'smol-toml'
-import type { AppType, ManifestError } from '../../shared/types'
+import { describeIssues, readHertzSection, validateHertzSection } from '../../shared/sdk'
+import type { AppType, HertzInfo, ManifestError } from '../../shared/types'
 import { expandTilde } from './config'
 
 export interface Manifest {
@@ -18,6 +19,8 @@ export interface Manifest {
   login?: boolean
   iconPath?: string
   notes?: string
+  /** 平台增强段；旧清单没有它。 */
+  hertz?: HertzInfo
 }
 
 export interface DiscoveryResult {
@@ -118,6 +121,15 @@ export function parseManifest(
     return { error: 'ready 只接受 "http:/path"、绝对 URL 或 "tcp"' }
   }
 
+  // `[hertz]` 段（平台增强，spec §4.2）。旧 manifest 没有这一段是**合法状态**——
+  // 它只表示「只登记，不增强」，不是错误。有这一段但写错了才是错误：
+  // 声明平台做不到的能力，比不声明更坏（用户会以为那项能力在）。
+  const hertzIssues = validateHertzSection(t, { appId: name })
+  if (hertzIssues.length > 0) {
+    return { error: `[hertz] 段不合法：${describeIssues(hertzIssues)}` }
+  }
+  const hertz = readHertzSection(t) ?? undefined
+
   let startTimeoutMs: number | undefined
   if (t.start_timeout_ms !== undefined) {
     const v = t.start_timeout_ms
@@ -149,7 +161,8 @@ export function parseManifest(
       open,
       login: t.login === true,
       iconPath,
-      notes: str(t.notes)
+      notes: str(t.notes),
+      hertz
     }
   }
 }

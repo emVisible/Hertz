@@ -18,6 +18,9 @@ import { Badge, Button, Card, EmptyState, Icon, QueryErrorState, SkeletonList, u
 /** 轮询间隔：与 Arborist 自己的 poll_interval_ms（10s）同量级，比它密没有意义。 */
 const POLL_MS = 10_000
 
+/** 一行最多几个能力徽标。多出来的折成 `+N`——它是提示，不是清单。 */
+const MAX_CAPABILITY_CHIPS = 2
+
 const STATE_TONE: Record<HubLightState, 'success' | 'warning' | 'error' | 'neutral'> = {
   running: 'success',
   starting: 'warning',
@@ -86,6 +89,18 @@ function AppRow({
       </div>
       <Badge tone="neutral">{t(`hub.type.${app.type}`)}</Badge>
       <Badge tone={STATE_TONE[app.state]}>{t(`hub.state.${app.state}`)}</Badge>
+      {/* 能力徽标放在状态之后：状态是「它现在怎么样」，能力是「它声明了什么」——顺序即优先级 */}
+      {app.capabilities.slice(0, MAX_CAPABILITY_CHIPS).map((capability) => (
+        <Badge key={capability} tone="primary">
+          <Icon name="link" size={10} />
+          {t(`hub.capability.${capability}`, { defaultValue: capability })}
+        </Badge>
+      ))}
+      {app.capabilities.length > MAX_CAPABILITY_CHIPS && (
+        <span className="text-[11px] text-text-disabled">
+          +{app.capabilities.length - MAX_CAPABILITY_CHIPS}
+        </span>
+      )}
       {!app.is_self && (
         <Button
           size="sm"

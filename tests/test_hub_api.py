@@ -46,7 +46,7 @@ async def test_list_apps_reads_arborist_and_marks_self(client, fake_arbor, monke
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["value"]["totals"] == {"apps": 4, "running": 3}
+    assert body["value"]["totals"] == {"apps": 5, "running": 3}
     assert [a["name"] for a in body["value"]["apps"] if a["is_self"]] == ["hertz"]
     # 同源：Hub 报的就是 Arborist 报的，中间没有第二份真相。
     assert fake_arbor.requests[-1]["path"] == "/api/apps"

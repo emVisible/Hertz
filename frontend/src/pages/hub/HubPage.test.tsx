@@ -56,6 +56,8 @@ const snapshot = {
       url: 'http://127.0.0.1:8000',
       line: '3 docs indexed',
       is_self: false,
+      capabilities: ['health', 'deep-link', 'notify'],
+      entry: '/chat',
     },
     {
       name: 'hertz',
@@ -65,6 +67,8 @@ const snapshot = {
       url: null,
       line: 'v0.38.0',
       is_self: true,
+      capabilities: [],
+      entry: null,
     },
     {
       name: 'thistelles',
@@ -74,6 +78,8 @@ const snapshot = {
       url: null,
       line: null,
       is_self: false,
+      capabilities: [],
+      entry: null,
     },
   ],
   manifest_errors: [],
@@ -101,6 +107,20 @@ describe('平台 Hub 的三态', () => {
     // 数字只认 totals，不数 DOM 行（行数会因过滤/分页变化，totals 是后端的真数）
     expect(screen.getByText('3')).toBeInTheDocument()
     expect(screen.getByText('5')).toBeInTheDocument() // 未注册目录
+  })
+
+  it('声明了 [hertz] 的成员显示能力徽标，多出来的折成 +N', async () => {
+    render(<HubPage />, { wrapper })
+
+    await screen.findByText('Ametrine')
+    // 替身没有翻译表，徽标文本回落到 defaultValue=能力 ID —— 判据要的正是「哪个能力出现了」
+    expect(screen.getByText('health')).toBeInTheDocument()
+    expect(screen.getByText('deep-link')).toBeInTheDocument()
+    // 三个能力只显示前两个（它是提示，不是清单）
+    expect(screen.queryByText('notify')).toBeNull()
+    expect(screen.getByText('+1')).toBeInTheDocument()
+    // 没有 [hertz] 段的成员不显示任何徽标（不伪造默认能力）
+    expect(screen.getByTestId('hub-app-thistelles').textContent).not.toContain('health')
   })
 
   it('当前应用只标出来，不给「打开」按钮（点自己打开自己没有意义）', async () => {
