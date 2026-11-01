@@ -28,6 +28,22 @@
 | `icon` | string | 全部 | — | 相对 repo 根的路径，建议 128px PNG |
 | `notes` | string | 全部 | — | 自由文本备注 |
 
+## 平台增强 `[hertz]`（可选）
+
+没有这一段**完全合法**：只登记，不增强。写了的成员会被平台（Hertz 的 `/hub` 页）显示能力徽标，并拿到入口。段内规则由 `sdk/src/contract.ts` 定义，**解析时就校验**——写错了该成员直接进注册表的 `errors[]`，不会被静默忽略。
+
+| 字段 | 类型 | 必填 | 含义 |
+|---|---|---|---|
+| `contract` | 整数 | ✅ | 契约版本，从 1 开始，只增不改。**低于平台当前版本仍可读**（增量变更不逼成员升级）；高于则拒绝——读不懂的未来字段不该被假装能用 |
+| `entry` | string | 条件 | 应用内绝对路径（`/studio/projects`）。声明 `deep-link` 时必填：没有入口的深链无处可去 |
+| `capabilities` | string[] | — | 已实现且通过一致性测试的能力。**只能取已接受的取值**：`health` / `deep-link` |
+
+三条判定规则，都是踩过教训后的形状：
+
+- **只声明做得到的事**。声明平台没接受的能力（含还没做的 `notify` / `files` / `ai-text`）会被拒，且错误里点名 `app=` 与 `capability=`——界面告诉用户「这项能力在」而它没实现，比不声明坏得多。
+- **未注册 ≠ 报错**。没有 `[hertz]` 段的成员照常启动、照常探测，只是拿不到平台增强。
+- **别在段里塞业务配置**。它是契约，不是成员的私有配置区；业务参数放成员自己的配置文件。
+
 ## 就绪探测 `ready`
 
 就绪 ≠ 端口通。服务可能端口已 bind 但还在加载模型或建索引，必须等探测通过才开浏览器。
@@ -97,6 +113,23 @@ icon  = "icon.png"
 ```
 
 `open` 写 bundle id 而不是应用名，是因为运行态检测分两条路：应用名走 `pgrep -x`（只认进程名），bundle id 走 `lsappinfo`。Thistelles 打包后的进程名是 `PythonRuntime`，写 `"Thistelles"` 的话灯会永远灰着——而“永远灰”看起来像“没在跑”，不像“检测失灵”。不写 `login` 就不碰登录项：登录项管理要一次性 Automation 授权，不该在登记成员那一刻被顺手触发。
+
+**app + 平台增强 — Axiforge**（M2 首份带 `[hertz]` 的真实清单，写在它自己 repo、未提交）
+
+```toml
+name  = "axiforge"
+title = "Axiforge"
+type  = "app"
+open  = "com.axiforge.desktop"
+notes = "叙事 IR / AXS / .axsp；Tauri + SQLite，独立发布"
+
+[hertz]
+contract = 1
+entry = "/studio/projects"
+capabilities = ["health", "deep-link"]
+```
+
+Axiforge 侧还有一个可选桥接模块（`apps/web/src/shared/platform/arboristBridge.ts`）用同一份契约自证「我声明的能力我都实现了」。它的形状值得抄：**导入零 I/O、一次调用一次请求、探测失败不影响核心创作**——Hub 没开时应用该干什么干什么，这才是「可选」的意思。
 
 ## 清单目录
 
