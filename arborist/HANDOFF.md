@@ -16,9 +16,9 @@
 
 Arborist 是主人（emVisible，本地用户 `young`）的个人 app 中控台：常驻 macOS menu bar 的 Electron 应用，管理他自己开发的一批小软件（web 服务 / 桌面应用 / menu bar 守护三类）。它是《The Grove 个人数字生态蓝图》中 Grove 模块的落地形态——中控台先行，浏览器门户已随 v0.2.0 交付。定位一句话：**管点火，不管聚合；产品模式，不是开发模式**。
 
-当前状态：**v0.2.0 已发布**（dmg 在 `release/Arborist-0.2.0-arm64.dmg`），之后有一批**未发版**改动：清单目录（决策 9）、成员接入、门户文案修复、慢启动修复、`start_timeout_ms`、全局快捷键，以及 **M2 的平台契约落地**（`sdk/` 子包 + `[hertz]` 段校验 + `AppView.hertz`）。门禁一条命令跑 **69 个测试**（`tests/` 48 + `sdk/tests/` 21），全绿。
+当前状态：**v0.2.0 已发布**（dmg 在 `release/Arborist-0.2.0-arm64.dmg`），之后有一批**未发版**改动：清单目录（决策 9）、成员接入、门户文案修复、慢启动修复、`start_timeout_ms`、全局快捷键，以及 **M2 的平台契约落地**（`sdk/` 子包 + `[hertz]` 段校验 + `AppView.hertz`）。门禁一条命令跑 **88 个测试**（`tests/` 49 + `sdk/tests/` 39），全绿；M3 起 SDK 接受 `ai-text` 能力（只加词表与解析器，无传输）。
 
-真实注册表有 **五个成员**：Arborist 自注册 + **Ametrine**（web；栈在跑时契约回 `ok`，绿）+ **Hertz**（app，v0.39.0，repo 内构建经 LaunchServices 注册）+ **Thistelles** / **MiniStat**（menubar，住清单目录）。**v1 验收的「三类 app 各至少一个真实成员」到此满足**；未注册目录剩 5 个。Ametrine 侧改动已提交（它自己 repo 的 `9d52dee`）；Hertz 与 **Axiforge** 的 `app.toml` 均未提交（各自 repo 的规矩：提交前跑门禁，留给主人）。
+真实注册表有 **五个成员**：Arborist 自注册 + **Ametrine**（web；栈在跑时契约回 `ok`，绿）+ **Hertz**（app，v0.39.0，repo 内构建经 LaunchServices 注册）+ **Thistelles** / **MiniStat**（menubar，住清单目录）。**v1 验收的「三类 app 各至少一个真实成员」到此满足**；未注册目录剩 5 个。Ametrine 侧改动已提交（它自己 repo 的 `9d52dee`）；Hertz 与 **Axiforge** 的 `app.toml` 均已入库。
 
 ## 架构速览
 
@@ -63,9 +63,9 @@ tests/              8 文件 48 用例
 9. **`[hertz]` 段由 `sdk/` 定义，注册表只做校验与转发**（M2）：本进程不实现任何能力语义。
    没有 `[hertz]` 段是合法状态（只登记不增强），坏清单一律在**解析时**变成错误——
    等消费端读的时候才发现，等于让坏数据一直躺在注册表里。
-10. **能力白名单分「未知」与「预留」两种拒绝**（M2）：`notify`/`files`/`ai-text` 是平台还没
+10. **能力白名单分「未知」与「预留」两种拒绝**（M2，M3 起 `ai-text` 已接受）：`notify`/`files` 是平台还没
     接受的能力，声明它们要报 `capability_not_accepted` 而不是含糊的「未知」——「还没做」和
-    「你写错了」排查方向不同。
+    「你写错了」排查方向不同。`ai-text` 表示**提供**共享文本生成能力（契约见 Hertz `docs/CAPABILITIES.md`）。
 11. **SDK 零运行时依赖，且不含任何传输实现**（M2）：没有 fetch / fs / child_process。
     `smol-toml` 只作为测试依赖出现在 `sdk/package.json` 的 devDependencies 里。
 
@@ -82,7 +82,7 @@ tests/              8 文件 48 用例
 
 ```
 pnpm dev            # 开发运行：保留 Dock 图标并在启动时自动打开面板；打包版仍是纯菜单栏（快捷键兜底）
-pnpm typecheck && pnpm test && pnpm build   # 验收三件套（pnpm test 含 sdk/tests，合计 69 条）
+pnpm typecheck && pnpm test && pnpm build   # 验收三件套（pnpm test 含 sdk/tests，合计 88 条）
 pnpm preview:ui     # 浏览器调 dropdown UI（mock 数据，不起 Electron）
 pnpm preview:portal # 浏览器调门户页（假数据，端口 5178）
 pnpm dist           # 打 dmg（必须带镜像环境变量，见下）
@@ -136,7 +136,7 @@ SDK 单独跑（装好它自己依赖时）：`cd sdk && pnpm typecheck && pnpm 
 | 成员 | 这台机器上的现实 | 还缺 |
 |---|---|---|
 | Hertz | 已接入（2026-11-01）：`pnpm --filter hertz-electron build:dir` 出 v0.37.0 → `lsregister -f` 注册 repo 内包 → manifest 用 `ai.hertz.app` | 实测 `open -b` rc=0、在跑/退出两向都验过；但成品是 repo 内 1.2GB 构建（没装 /Applications），删 `electron/release/` 成员就失效 |
-| Axiforge | Tauri 桌面从未构建（全仓 0 个 `.app`），只有 `pnpm dev:desktop`；**M2 已写好 `app.toml`**（`com.axiforge.desktop` + `[hertz] contract=1 entry=/studio/projects capabilities=["health","deep-link"]`），未提交 | 构建产物；`app.toml` 要主人提交进它自己 repo 才真的成为成员 |
+| Axiforge | Tauri 桌面从未构建（全仓 0 个 `.app`），只有 `pnpm dev:desktop`；**M2 已写好 `app.toml`**（`com.axiforge.desktop` + `[hertz] contract=1 entry=/studio/projects capabilities=["health","deep-link"]`），已入库 | 构建产物；`app.toml` 要主人提交进它自己 repo 才真的成为成员 |
 | Thistelles | 源码仓不在本机（uv receipt 指向已删除的 `~/Code/Thistelles`），只有 `/Applications` 里的成品在跑 → **已接入清单目录** | 已接入；`open` 必须写 `com.thistelles.app`，因为打包后的进程名是 `PythonRuntime`，`pgrep -x Thistelles` 匹配不到 |
 | MiniStat | 同上 | 已接入（`com.ministat.app`）；没声明 `login`，登录项状态仍归主人自己管 |
 | Ametrine 想真绿 | **已绿**：原生 PG（`brew services start postgresql@18`）+ compose redis 容器 + 10/18 就存在的 embedded milvus 容器；契约实测 `{"state":"ok","line":"v0.3.0 · 依赖全部正常"}` | 常驻前提：Docker Desktop 得开机自启（未验证）；Milvus 那只是 `docker run` 建的裸容器，不归 compose 管 |
@@ -150,7 +150,7 @@ SDK 单独跑（装好它自己依赖时）：`cd sdk && pnpm typecheck && pnpm 
 
 ## 下一步（按建议优先级）
 
-**待主人定档（上面表格里「还缺」那列都是决定，不是工时）**：Axiforge 是否构建成品、以及它 repo 里那份未提交的 `app.toml` 是否提交（提交后重扫才真成为第 6 个成员）；数据层常驻（Docker Desktop 开机自启、Milvus 裸容器的归属）；Hertz 是否装进 `/Applications`（现在是 repo 内构建 + LaunchServices 注册）。
+**待主人定档（上面表格里「还缺」那列都是决定，不是工时）**：Axiforge 是否构建成品（它的 `app.toml` 已入库）；数据层常驻（Docker Desktop 开机自启、Milvus 裸容器的归属）；Hertz 是否装进 `/Applications`（现在是 repo 内构建 + LaunchServices 注册）。
 
 **v0.3 候选（动手前先和主人对齐）**：
 1. `/api/arbor/search` 全局搜索 + 门户搜索框——前置条件：≥3 个成员实现 status 契约。

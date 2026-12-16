@@ -28,7 +28,7 @@ export type LightState =
 
 /**
  * 能力 ID 的全集。包含**已接受**与**预留**两部分：
- * 预留项（notify / files / ai-text）在对应阶段落地前不许被声明，否则校验器拒绝。
+ * 预留项（notify / files）在对应阶段落地前不许被声明，否则校验器拒绝。
  */
 export type CapabilityId = 'health' | 'deep-link' | 'notify' | 'files' | 'ai-text'
 
@@ -57,6 +57,9 @@ export const CAPABILITY_VOCABULARY_COMPLETE: [UncoveredCapability] extends [neve
 export const CAPABILITIES: Readonly<Record<string, CapabilitySpec>> = {
   health: { id: 'health', version: 1, requiresEntry: false },
   'deep-link': { id: 'deep-link', version: 1, requiresEntry: true },
+  // M3（D-239）：第一个共享业务能力的**提供方**声明（Hertz）。消费者不声明它——
+  // 声明意味着「我实现了这个能力」，不是「我想调用它」。
+  'ai-text': { id: 'ai-text', version: 1, requiresEntry: false },
 }
 
 /** 预留但尚未接受的能力。声明它们会让校验器以专门的原因码拒绝，而不是含糊的「未知」。 */

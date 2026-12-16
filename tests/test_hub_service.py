@@ -130,6 +130,8 @@ async def test_platform_section_is_forwarded_for_enhanced_members_only():
     by_name = {a["name"]: a for a in result.value["apps"]}
     assert by_name["axiforge"]["capabilities"] == ["health", "deep-link"]
     assert by_name["axiforge"]["entry"] == "/studio/projects"
+    assert by_name["hertz"]["capabilities"] == ["health", "ai-text"]
+    assert by_name["hertz"]["entry"] is None
     assert by_name["ametrine"]["capabilities"] == []
     assert by_name["ametrine"]["entry"] is None
 
@@ -150,6 +152,26 @@ async def test_platform_section_shape_is_bounded():
     assert len(axiforge["capabilities"]) == 8
     assert all(isinstance(c, str) for c in axiforge["capabilities"])
     assert all(len(c) <= 40 for c in axiforge["capabilities"])
+
+
+async def test_snapshot_never_forwards_secret_fields_from_manifest():
+    """manifest 段里夹带的敏感字段不许进 Hub 快照（spec §5.3.7 / M3 验收）。
+
+    模型 API key 只住在 Hertz 自己的密钥存储里；公共 manifest 与 Hub 响应都不该有它。
+    """
+    payload = arbor_payload()
+    hertz = next(a for a in payload["apps"] if a["name"] == "hertz")
+    hertz["hertz"]["api_key"] = "sk-live-1234567890abcdef"
+    hertz["hertz"]["apiKey"] = "sk-live-1234567890abcdef"
+    hertz["api_key"] = "sk-live-1234567890abcdef"
+
+    result = await _service(payload).snapshot()
+
+    blob = json.dumps(result.value, ensure_ascii=False)
+    assert "sk-live-1234567890abcdef" not in blob
+    assert "api_key" not in blob and "apiKey" not in blob
+    hertz_out = next(a for a in result.value["apps"] if a["name"] == "hertz")
+    assert hertz_out["capabilities"] == ["health", "ai-text"]
 
 
 async def test_missing_apps_array_is_an_error_not_an_empty_list():

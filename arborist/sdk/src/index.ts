@@ -41,6 +41,14 @@ export type {
 } from './contract'
 
 export {
+  AI_TEXT_CAPABILITY,
+  AI_TEXT_CONTRACT,
+  AI_TEXT_REASONS,
+  parseAiTextResponse,
+} from './ai-text'
+export type { AiTextMessage, AiTextRequest, AiTextRole, AiTextValue } from './ai-text'
+
+export {
   describeIssues,
   descriptorFromManifest,
   readHertzSection,

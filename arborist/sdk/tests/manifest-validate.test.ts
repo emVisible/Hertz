@@ -86,12 +86,19 @@ describe('能力声明', () => {
   })
 
   it('声明预留能力 → 用专门的原因码拒绝（不是含糊的「未知」）', () => {
-    const doc = { name: 'axiforge', type: 'app', hertz: { contract: 1, capabilities: ['ai-text'] } }
+    const doc = { name: 'axiforge', type: 'app', hertz: { contract: 1, capabilities: ['notify'] } }
 
     const issues = validateHertzSection(doc)
 
     expect(issues.map((i) => i.code)).toEqual(['capability_not_accepted'])
-    expect(issues[0].capabilityId).toBe('ai-text')
+    expect(issues[0].capabilityId).toBe('notify')
+  })
+
+  it('ai-text 在 M3 被接受（声明的提供方可以写它，且带版本号）', () => {
+    const doc = { name: 'hertz', type: 'app', hertz: { contract: 1, capabilities: ['ai-text'] } }
+
+    expect(validateHertzSection(doc)).toEqual([])
+    expect(CAPABILITIES['ai-text']).toMatchObject({ id: 'ai-text', version: 1, requiresEntry: false })
   })
 
   it('重复声明同一个能力 → 拒绝', () => {

@@ -1994,7 +1994,8 @@
     },
     "capability": {
       "health": "Health",
-      "deep-link": "Deep link"
+      "deep-link": "Deep link",
+      "ai-text": "Text generation"
     }
   }
 }

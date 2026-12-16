@@ -20,7 +20,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # ⚠️ 这一行曾长期停在 0.35.0 而包版本已是 0.36.0 —— 排查线上问题时日志里的版本号
 # 会把人带偏（本次排查重启风暴时就先被它误导过一次）。`tests/test_version_drift.py`
 # 现在会守住三方一致。
-APP_VERSION = "0.40.0"
+APP_VERSION = "0.41.0"
 
 
 class Settings(BaseSettings):
@@ -317,6 +317,10 @@ class Settings(BaseSettings):
     hub_arborist_url: str = "http://127.0.0.1:8790"
     hub_timeout_ms: int = 1200  # 一次调用一次尝试，不重试（理由见 hub/client.py）
     hub_self_app: str = "hertz"  # 列表里标「当前应用」的那个成员 ID
+
+    # 共享能力 `ai-text`（v0.41.0，M3 / D-239）：单次调用的上限。
+    # 超时是**结果的一种**（ai_text_timeout），不是异常；调用方据此降级。
+    ai_text_timeout_ms: int = 30_000
 
     @property
     def runtime_config_path(self) -> Path:

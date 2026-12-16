@@ -36,11 +36,11 @@
 |---|---|---|---|
 | `contract` | 整数 | ✅ | 契约版本，从 1 开始，只增不改。**低于平台当前版本仍可读**（增量变更不逼成员升级）；高于则拒绝——读不懂的未来字段不该被假装能用 |
 | `entry` | string | 条件 | 应用内绝对路径（`/studio/projects`）。声明 `deep-link` 时必填：没有入口的深链无处可去 |
-| `capabilities` | string[] | — | 已实现且通过一致性测试的能力。**只能取已接受的取值**：`health` / `deep-link` |
+| `capabilities` | string[] | — | 已实现且通过一致性测试的能力。**只能取已接受的取值**：`health` / `deep-link` / `ai-text` |
 
 三条判定规则，都是踩过教训后的形状：
 
-- **只声明做得到的事**。声明平台没接受的能力（含还没做的 `notify` / `files` / `ai-text`）会被拒，且错误里点名 `app=` 与 `capability=`——界面告诉用户「这项能力在」而它没实现，比不声明坏得多。
+- **只声明做得到的事**。声明平台没接受的能力（含还没做的 `notify` / `files`）会被拒，且错误里点名 `app=` 与 `capability=`——界面告诉用户「这项能力在」而它没实现，比不声明坏得多。`ai-text` 自 M3 起被接受：它表示**提供**共享文本生成能力（`POST /api/capabilities/ai-text`），不是想调用它。
 - **未注册 ≠ 报错**。没有 `[hertz]` 段的成员照常启动、照常探测，只是拿不到平台增强。
 - **别在段里塞业务配置**。它是契约，不是成员的私有配置区；业务参数放成员自己的配置文件。
 
@@ -98,6 +98,10 @@ title = "Hertz"
 type  = "app"
 open  = "ai.hertz.app"
 icon  = "electron/build/icon.png"
+
+[hertz]
+contract = 1
+capabilities = ["health", "ai-text"]
 ```
 
 `app` 类不由 Arborist 构建：成品得 repo 自己产出并装/注册好（这里是 `pnpm --filter hertz-electron build:dir` 到 repo 内，再 `lsregister -f` 注册）。`open` 写 bundle id，运行态走 `lsappinfo`；写应用名则走 `pgrep -x`，打包后的进程名未必等于应用名。
@@ -114,7 +118,7 @@ icon  = "icon.png"
 
 `open` 写 bundle id 而不是应用名，是因为运行态检测分两条路：应用名走 `pgrep -x`（只认进程名），bundle id 走 `lsappinfo`。Thistelles 打包后的进程名是 `PythonRuntime`，写 `"Thistelles"` 的话灯会永远灰着——而“永远灰”看起来像“没在跑”，不像“检测失灵”。不写 `login` 就不碰登录项：登录项管理要一次性 Automation 授权，不该在登记成员那一刻被顺手触发。
 
-**app + 平台增强 — Axiforge**（M2 首份带 `[hertz]` 的真实清单，写在它自己 repo、未提交）
+**app + 平台增强 — Axiforge**（M2 首份带 `[hertz]` 的真实清单，写在它自己 repo）
 
 ```toml
 name  = "axiforge"

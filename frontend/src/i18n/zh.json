@@ -1994,7 +1994,8 @@
     },
     "capability": {
       "health": "自报健康",
-      "deep-link": "深链入口"
+      "deep-link": "深链入口",
+      "ai-text": "文本生成"
     }
   }
 }

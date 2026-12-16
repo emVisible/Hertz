@@ -126,6 +126,20 @@ describe('SDK 校验器接进注册表之后', () => {
     expect(result.error).toContain('capability=teleport')
   })
 
+  it('Hertz 自己的 app.toml（声明 health + ai-text）可解析，能力被转发', () => {
+    // 这份清单是仓根的真文件——SDK 接受了 ai-text、注册表解析后必须原样带出来。
+    const repoRoot = join(FIXTURES, '../..')
+    const result = parseManifest(join(repoRoot, 'app.toml'), repoRoot)
+
+    expect('error' in result).toBe(false)
+    if ('error' in result) return
+    expect(result.manifest.name).toBe('hertz')
+    expect(result.manifest.hertz).toEqual({
+      contract: 1,
+      capabilities: ['health', 'ai-text']
+    })
+  })
+
   it('没有 [hertz] 的旧清单不会被 SDK 校验拦下（只登记，不增强）', () => {
     const file = join(FIXTURES, 'app-legacy.toml')
 

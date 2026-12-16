@@ -22,6 +22,7 @@
 | [`USER_GUIDE.md`](USER_GUIDE.md) | 面向使用者 | **安装、配置、故障排查**（开发者向的重合部分以 README 为准） | ACTIVE |
 | [`AI_BASE.md`](AI_BASE.md) | AI provider 层 | **ProviderRegistry、角色→模型路由、密钥托管**（⚠️ 全文无状态行，最旧的一份，需要时补） | ACTIVE · 待复核 |
 | [`HUB.md`](HUB.md) | 平台 Hub（`/api/hub`、`/hub` 页） | **Hub 的职责边界、端点语义与不可达行为**；M1 明确不做的事 | ACTIVE · M1 |
+| [`CAPABILITIES.md`](CAPABILITIES.md) | 共享能力契约（`ai-text` v1） | **能力线格式、四态/五类故障 reason、版本与安全边界** | ACTIVE · M3 |
 | [`specs/`](specs/) | 已批准的设计规格 | **被批准那一刻的架构**（append-only，不追改） | STABLE |
 | [`decisions/`](decisions/) | 一决策一文件（ADR） | **为什么这么选 + 判据在哪** | ACTIVE |
 | [`archive/`](archive/) | 历史文档，原样保留 | 只对「过去发生过什么」权威；**现状一律不看这里** | ARCHIVED |

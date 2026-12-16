@@ -10,7 +10,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -65,9 +65,9 @@ const snapshot = {
       type: 'app',
       state: 'running',
       url: null,
-      line: 'v0.38.0',
+      line: 'v0.39.0',
       is_self: true,
-      capabilities: [],
+      capabilities: ['health', 'ai-text'],
       entry: null,
     },
     {
@@ -113,12 +113,16 @@ describe('平台 Hub 的三态', () => {
     render(<HubPage />, { wrapper })
 
     await screen.findByText('Ametrine')
+    // 按行收窄：hertz 自己现在也声明了 health（M3），全局 getByText 会命中两处
+    const ametrine = within(screen.getByTestId('hub-app-ametrine'))
     // 替身没有翻译表，徽标文本回落到 defaultValue=能力 ID —— 判据要的正是「哪个能力出现了」
-    expect(screen.getByText('health')).toBeInTheDocument()
-    expect(screen.getByText('deep-link')).toBeInTheDocument()
+    expect(ametrine.getByText('health')).toBeInTheDocument()
+    expect(ametrine.getByText('deep-link')).toBeInTheDocument()
     // 三个能力只显示前两个（它是提示，不是清单）
-    expect(screen.queryByText('notify')).toBeNull()
-    expect(screen.getByText('+1')).toBeInTheDocument()
+    expect(ametrine.queryByText('notify')).toBeNull()
+    expect(ametrine.getByText('+1')).toBeInTheDocument()
+    // Hertz 自己声明的能力同样显示（替身译文回落到能力 ID）
+    expect(screen.getByTestId('hub-app-hertz').textContent).toContain('ai-text')
     // 没有 [hertz] 段的成员不显示任何徽标（不伪造默认能力）
     expect(screen.getByTestId('hub-app-thistelles').textContent).not.toContain('health')
   })

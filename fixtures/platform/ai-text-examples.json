@@ -1,0 +1,44 @@
+{
+  "_comment": "共享能力 ai-text v1 的线格式夹具（M3，D-239）。Hertz 的 pytest 与 arborist SDK 的 vitest 同读这一份：谁改了 status/reason/value 的形状，另一侧立刻红。",
+  "capability": "ai-text",
+  "contract": 1,
+  "request": {
+    "contract": 1,
+    "messages": [
+      { "role": "system", "content": "你是一个简洁的助手。" },
+      { "role": "user", "content": "用一句话说明什么是 JSON。" }
+    ],
+    "temperature": 0.2,
+    "max_tokens": 128
+  },
+  "responses": {
+    "ok": {
+      "status": "ok",
+      "value": {
+        "text": "JSON 是一种用键值对和数组表达结构化数据的文本格式。",
+        "provider": "deepseek",
+        "model": "deepseek-chat"
+      }
+    },
+    "not_configured": {
+      "status": "unavailable",
+      "reason": "ai_text_not_configured"
+    },
+    "timeout": {
+      "status": "error",
+      "reason": "ai_text_timeout"
+    },
+    "credential_rejected": {
+      "status": "error",
+      "reason": "ai_text_credential_rejected"
+    },
+    "contract_incompatible": {
+      "status": "error",
+      "reason": "ai_text_contract_incompatible"
+    },
+    "execution_failed": {
+      "status": "error",
+      "reason": "ai_text_execution_failed"
+    }
+  }
+}

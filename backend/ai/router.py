@@ -26,7 +26,9 @@ from backend.ai.types import (
     ChatMessage,
     ImageResult,
     LLMProvider,
+    ProviderNotConfiguredError,
     ScoreResult,
+    TextGeneration,
     TitleResult,
 )
 from backend.config import settings
@@ -133,7 +135,7 @@ class TaskRouter:
         try:
             resolved = await self._registry.resolve_role(role)
         except Exception as exc:  # noqa: BLE001 — 注册表不可用（无 DB/未初始化）
-            raise RuntimeError("LLM provider not configured") from exc
+            raise ProviderNotConfiguredError("LLM provider not configured") from exc
         if resolved is None:
             return None
         return _ResolvedModel(
@@ -159,6 +161,36 @@ class TaskRouter:
         task_id: str | None = None,
         model_key: str | None = None,  # 显式指定模型（工序/团队配置），优先于角色
     ) -> str:
+        text, _resolved = await self._collect_with_meta(
+            messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            role=role,
+            operation=operation,
+            caller=caller,
+            response_format=response_format,
+            task_id=task_id,
+            model_key=model_key,
+        )
+        return text
+
+    async def _collect_with_meta(
+        self,
+        messages: list[ChatMessage],
+        *,
+        temperature: float = 0.7,
+        max_tokens: int = 4096,
+        role: str = "main",
+        operation: str = "chat",
+        caller: str = "ai",
+        response_format: dict | None = None,
+        task_id: str | None = None,
+        model_key: str | None = None,
+    ) -> tuple[str, _ResolvedModel | None]:
+        """`_collect` 的内部形态：同时带回解析到的模型（供能力调用标注来源）。
+
+        返回 `(text, resolved)`；测试注入的 fake LLM 没有注册表模型，resolved 为 None。
+        """
         # 测试注入 fake LLM 时直连（不查注册表）
         if self._llm_provider is not None:
             chunks: list[str] = []
@@ -166,10 +198,12 @@ class TaskRouter:
                 messages, temperature=temperature, max_tokens=max_tokens
             ):
                 chunks.append(token)
-            return "".join(chunks)
+            return "".join(chunks), None
         resolved = await self._resolve(role, model_key)
         if resolved is None:
-            raise RuntimeError("LLM provider not configured — no chat model in registry")
+            raise ProviderNotConfiguredError(
+                "LLM provider not configured — no chat model in registry"
+            )
         from backend.ai.providers.openai_compat import OpenAICompatProvider
 
         # 多 Key 轮询（v2.2）：key 逐个尝试，坏 key 剔除继续，全失败才抛错。
@@ -209,7 +243,7 @@ class TaskRouter:
                         if client.last_usage else None
                     ),
                 )
-                return text
+                return text, resolved
             except Exception as exc:  # noqa: BLE001 — 记录后尝试下一个 key
                 last_error = exc
                 logger.debug("provider key attempt failed: %s", exc)
@@ -245,6 +279,37 @@ class TaskRouter:
             )
         except Exception:  # noqa: BLE001
             logger.debug("ai call record failed (non-fatal)")
+
+    # ----- 与内容无关的通用文本生成（共享能力 `ai-text`，M3 / D-239） -----
+
+    async def generate_text(
+        self,
+        messages: list[ChatMessage],
+        *,
+        temperature: float = 0.7,
+        max_tokens: int = 1024,
+        task_id: str | None = None,
+    ) -> TextGeneration:
+        """messages → text，**内容无关**：不拼人设、不加洞察、不清洗标题。
+
+        共享能力 `ai-text` 的唯一出口（`backend/ai/text.py`）。来源（provider/model）
+        随结果返回，供调用方标注「结果出自哪」；成本归因仍记在 Hertz 自己的
+        `ai_calls`（caller=`capability:ai-text`），不跨应用传成本字段。
+        """
+        text, resolved = await self._collect_with_meta(
+            messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            role="main",
+            operation="ai-text",
+            caller="capability:ai-text",
+            task_id=task_id,
+        )
+        return TextGeneration(
+            text=text,
+            provider=resolved.provider_key if resolved is not None else "",
+            model=resolved.model_key if resolved is not None else "",
+        )
 
     # ----- 兼容旧 API 的任务方法 -----
 
@@ -293,7 +358,7 @@ class TaskRouter:
             return
         resolved = await self._resolve("main", None)
         if resolved is None:
-            raise RuntimeError("LLM provider not configured")
+            raise ProviderNotConfiguredError("LLM provider not configured")
         from backend.ai.providers.openai_compat import OpenAICompatProvider
 
         client = OpenAICompatProvider(

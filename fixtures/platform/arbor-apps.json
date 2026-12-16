@@ -16,7 +16,14 @@
       "type": "app",
       "state": "running",
       "line": "v0.38.0",
-      "icon": "/Users/someone/Code/Hertz/electron/build/icon.png"
+      "icon": "/Users/someone/Code/Hertz/electron/build/icon.png",
+      "hertz": {
+        "contract": 1,
+        "capabilities": [
+          "health",
+          "ai-text"
+        ]
+      }
     },
     {
       "name": "arborist",

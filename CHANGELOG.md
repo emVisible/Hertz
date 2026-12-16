@@ -13,6 +13,29 @@
 
 （暂无）
 
+## [0.41.0] - 2026-12-16
+
+**M3 部分交付（D-239）：第一个共享能力 `ai-text` v1（提供方 + 契约 + SDK 解析器）；
+Axiforge 消费方支线因它自己的 ADR-031 不适用。**
+
+- 新增 `POST /api/capabilities/ai-text`：messages → text（内容无关）。`TaskRouter.generate_text`
+  只走通用 `_collect` 路径，不拼人设/洞察/内容提示；成本仍记 Hertz 自己的 `ai_calls`
+  （caller=`capability:ai-text`）；响应带真实来源 `provider` / `model`
+- 线格式四态 + 五类故障各自 reason：未配置（unavailable）/ 超时 / 凭据错误 / 契约不兼容 /
+  业务执行失败；另有 invalid_request 与客户端侧 malformed_response / unreachable。HTTP 永远 200
+- 类型化 `ProviderNotConfiguredError` / `ProviderCredentialError`（OpenAI 兼容 provider 对
+  401/403 立即抛凭据错误）；适配器用 `asyncio.wait_for` 强制超时；错误 detail 抹掉
+  Bearer / sk- / api_key= / URL 内嵌凭据并截断——密钥不进响应/日志/manifest/Hub 快照
+- SDK：`CAPABILITIES` 接受 `ai-text` v1；新增无传输的 `parseAiTextResponse` 与契约类型；
+  共享夹具 `fixtures/platform/ai-text-examples.json` 被 pytest 与 SDK vitest 同读
+- Hertz `app.toml` 声明 `["health", "ai-text"]`；`/hub` 能力徽标补 `ai-text` 中英文案；
+  Hub 夹具的 hertz 成员补 `[hertz]` 段 + 密钥字段不转发判据
+- **偏离（必须记）**：Axiforge 于 2026-11-25 采纳 ADR-031「工作台不接 AI」，删除
+  `draftDeps` / `localLlm` / 后端 LLM 路由；M3 面向 Axiforge 的两条验收不适用、未实现，
+  不宣称 M3 全量通过。契约与现状见 `docs/CAPABILITIES.md`
+- 新增判据：backend 17 条（`test_ai_text_capability.py` 16 + Hub 密钥 1）+ SDK 18 条；
+  成对变异 7 组全红（D-239）
+
 ## [0.40.0] - 2026-12-16
 
 **M3 前置（D-238）：AI 适配器与内容业务解耦；Hertz 作为第一个成员自报健康。**

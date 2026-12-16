@@ -189,10 +189,11 @@ def test_hub_never_manages_processes() -> None:
     assert not offenders, f"Hub 里出现了进程管理痕迹（越权成 supervisor）：{offenders}"
 
 
-def test_hertz_own_manifest_declares_health_with_a_real_endpoint() -> None:
-    """Hertz 自己的 app.toml 声明 [hertz] health —— 且后端真有那个端点（不自封）。
+def test_hertz_own_manifest_capabilities_all_have_real_endpoints() -> None:
+    """Hertz 自己的 app.toml 声明 [hertz] 能力 —— 且每个能力背后都有真实现（不自封）。
 
-    「只声明做得到的事」：声明了 health，就必须有 /api/arbor/status 实现。
+    「只声明做得到的事」：health → `/api/arbor/status`；ai-text → `/api/capabilities/ai-text`。
+    段里也只许出现契约字段（contract / entry / capabilities）——不许塞业务配置或密钥。
     """
     import tomllib
 
@@ -202,9 +203,13 @@ def test_hertz_own_manifest_declares_health_with_a_real_endpoint() -> None:
     hertz = doc.get("hertz")
     assert isinstance(hertz, dict), "Hertz 自己的 app.toml 缺 [hertz] 段"
     assert hertz.get("contract") == 1
-    assert "health" in hertz.get("capabilities", [])
-    # 声明的能力必须有对应实现
-    assert "/api/arbor/status" in app.openapi()["paths"]
+    assert set(hertz) <= {"contract", "entry", "capabilities"}, "含契约之外的字段"
+    capabilities = hertz.get("capabilities", [])
+    assert "health" in capabilities
+    assert "ai-text" in capabilities
+    paths = app.openapi()["paths"]
+    assert "/api/arbor/status" in paths
+    assert "/api/capabilities/ai-text" in paths
 
 
 def test_hub_route_is_wired_into_the_app() -> None:

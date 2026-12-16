@@ -1,9 +1,10 @@
 # HUB.md —— 平台 Hub 的边界与契约
 
-- 日期：2026-11-01 · 状态：M1 + M2 已交付（M3–M6 未开始）
+- 日期：2026-11-01 · 状态：M1 + M2 + M3 提供方已交付（M3 消费方未实装；M4–M6 未开始）
 - 本文权威于：**Hub 的职责边界、`/api/hub` 端点语义、不可达时的行为、M1 明确不做的事**
 - 上游：总体规格 [`specs/2026-11-01-hertz-platform-refactor.md`](specs/2026-11-01-hertz-platform-refactor.md)（本文不复制它的取舍，只链）
-- 为什么这么选：`decisions/D-236-hub-is-a-control-plane.md`
+- 为什么这么选：`decisions/D-236-hub-is-a-control-plane.md`、`decisions/D-239-ai-text-capability-and-consumer-reality.md`
+- 共享能力契约（`ai-text`）：[`CAPABILITIES.md`](CAPABILITIES.md)
 
 ## 1. 一句话
 
@@ -103,14 +104,18 @@ capabilities = ["health", "deep-link"]
 | 规则 | 为什么 |
 |---|---|
 | 没有 `[hertz]` 段是**合法状态**，只登记不增强 | 旧清单一律不许因为平台化失效（spec §4.2） |
-| 能力只能从**已接受**清单里挑（当前 `health` / `deep-link`） | 声明做不到的事比不声明更坏：界面会告诉用户那项能力在 |
-| `notify` / `files` / `ai-text` 是**预留**，声明它们用专门的原因码拒绝 | 「还没做」和「你写错了」是两件事，排查方向不同 |
+| 能力只能从**已接受**清单里挑（当前 `health` / `deep-link` / `ai-text`） | 声明做不到的事比不声明更坏：界面会告诉用户那项能力在 |
+| `notify` / `files` 是**预留**，声明它们用专门的原因码拒绝 | 「还没做」和「你写错了」是两件事，排查方向不同 |
 | 契约更旧仍可读、更新则拒绝 | 增量变更不该逼所有应用同步升级；未来字段读不懂就该说不懂 |
 | 错误必须带 `app=` 与 `capability=` | 成员多了以后，「capability 不合法」这种没有主语的错误等于没说 |
 
 校验发生在**注册表解析清单时**（`arborist/src/main/core/registry.ts`）：坏清单让该成员
 以解析错误出现，而不是被静默忽略。解析出的段随 `AppView.hertz` 走到 Hub，
 在 `/hub` 页显示为能力徽标——**声明有可见的后果**，否则「扩展」只是纸面功夫。
+
+`ai-text` 是 M3 落地的第一个共享业务能力：Hertz 在自己的 `app.toml` 里声明它
+（提供方），端点 `POST /api/capabilities/ai-text`；契约与故障分类见 [`CAPABILITIES.md`](CAPABILITIES.md)。
+**Hub 不代理执行能力**——它只展示声明；能力调用走提供方的公开契约（D-239）。
 
 SDK 的消费面只有三个，都通过一个垫片（`export * from '@arborist/sdk'` 的过渡形态）接通：
 `arborist/src/shared/sdk.ts`、`frontend/src/core/arboristSdk.ts`、
@@ -144,9 +149,12 @@ SDK 的消费面只有三个，都通过一个垫片（`export * from '@arborist
 | 旧 manifest 与 `[hertz]` 清单都能解析 | `arborist/tests/contract-fixture.test.ts` |
 | 坏清单被**拒绝**且错误点名 app / capability | SDK `tests/manifest-validate.test.ts` + `arborist/tests/contract-fixture.test.ts` |
 | `[hertz]` 只转发已声明的，不伪造默认能力 | `tests/test_hub_service.py::test_platform_section_is_forwarded_for_enhanced_members_only` |
+| Hub 快照不转发 manifest 里的密钥字段 | `tests/test_hub_service.py::test_snapshot_never_forwards_secret_fields_from_manifest` |
 | 转发不信任：非字符串/超长/非法路由裁掉 | `tests/test_hub_service.py::test_platform_section_shape_is_bounded` |
 | SDK 零运行时依赖、无桌面框架/业务 import | SDK `tests/dependency-guard.test.ts` |
 | 应用侧桥接不阻断启动、不重试、不影响核心创作 | `Axiforge:apps/web/src/shared/platform/arboristBridge.test.ts` |
+| Hertz 声明 `health` / `ai-text` 且端点真实存在 | `tests/test_platform_boundaries.py::test_hertz_own_manifest_capabilities_all_have_real_endpoints` |
+| `ai-text` 五类故障结果不混、错误脱敏、超时强制 | `tests/test_ai_text_capability.py`（16 条）+ SDK `arborist/sdk/tests/ai-text-contract.test.ts`（17 条） |
 
 ## 6. Arborist 源码归属与门禁
 
@@ -173,10 +181,12 @@ SDK 自己也有 `pnpm typecheck / test`（装好依赖后可用）。
 
 ## 7. 明确没做（别当成缺陷）
 
-- **没有共享业务能力**：`ai-text` 等能力还是预留词。M3 才做第一个（可选 AI 文本生成），
-  且必须先摘掉 Hertz AI 层对 Pipeline/Monoline 的反向依赖。
-- **能力只有声明与展示，没有调用**：`/api/hub` 不会代应用执行任何能力。能力调用属于 M1 之后
-  的显式动作，与 M4 的配对、allowlist、审计一起交付。
+- **没有消费者实装的能力**：M3 只交付了提供方（Hertz `ai-text`）与契约/SDK 解析器，
+  没有真实消费者调用它。Axiforge 已按 ADR-031 不接 AI（2026-11-25），不强行恢复；
+  M3 的消费方验收不适用、未实现（D-239）。`notify` / `files` 仍是预留词。
+- **Hub 不代应用执行能力**：`/api/hub` 只有 `open` 这一个派发动作；能力调用走提供方
+  自己的公开端点（例如 `POST /api/capabilities/ai-text`），不经过 Hub 代理。
+  M4 才交付跨应用动作的配对、allowlist 与审计。
 - **没有配对与鉴权**：动作只有 `open`，且只靠 Arborist 既有的 `X-Arbor` 与本进程白名单。
 - **SDK 不是包依赖**：三个消费者各有一个垫片文件用相对路径接源码（D-237）。等能正常
   `pnpm install` 或有了私有 registry，改三行即可。
@@ -188,5 +198,7 @@ SDK 自己也有 `pnpm typecheck / test`（装好依赖后可用）。
 - 端点清单：[`API_INVENTORY.md`](API_INVENTORY.md)（生成物）
 - 为什么这么取舍：[`decisions/D-236-hub-is-a-control-plane.md`](decisions/D-236-hub-is-a-control-plane.md)
 - SDK 的边界与消费方式：[`decisions/D-237-sdk-boundary-and-source-consumption.md`](decisions/D-237-sdk-boundary-and-source-consumption.md)
+- `ai-text` 能力落点与 Axiforge 偏差：[`decisions/D-239-ai-text-capability-and-consumer-reality.md`](decisions/D-239-ai-text-capability-and-consumer-reality.md)
+- 共享能力契约：[`CAPABILITIES.md`](CAPABILITIES.md)
 - manifest 规范：[`../arborist/docs/app-toml.md`](../arborist/docs/app-toml.md)
 - 成员状态契约：[`../arborist/docs/arbor-status.md`](../arborist/docs/arbor-status.md)

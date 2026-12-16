@@ -52,6 +52,7 @@
 `POST /api/canvas/remix`
 `GET /api/canvas/wordbank`
 `POST /api/canvas/wordbank`
+`POST /api/capabilities/ai-text`
 `GET /api/channels`
 `POST /api/channels`
 `GET /api/channels/style-presets`

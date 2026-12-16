@@ -8,6 +8,7 @@ from backend.routers import (
     briefs,
     buffs,
     canvas,
+    capabilities,
     channels,
     config,
     crews,
@@ -33,6 +34,7 @@ api_router = APIRouter(prefix="/api")
 
 api_router.include_router(health.router)
 api_router.include_router(hub.router)
+api_router.include_router(capabilities.router)
 api_router.include_router(deps.router)
 api_router.include_router(ai.router)
 api_router.include_router(config.router)
