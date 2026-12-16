@@ -14,6 +14,7 @@
 | [D-235](D-235-ass-wrap-and-srt-contract.md) | libass 不给无空格中文折行（句块叠行、两端被裁）；ASS 回喂 `srt_to_ass` 会静默擦掉字幕——预折行 + SRT 契约 | `tests/test_producer_assemble.py` + `tests/test_pipeline_governance.py` | 2026-10-25 |
 | [D-236](D-236-hub-is-a-control-plane.md) | 平台 Hub 是**控制面**不是运行时：只读消费 Arborist、四态判别联合、`arborist/` 独立门禁 | `tests/test_hub_*.py` + `tests/test_platform_boundaries.py` + `HubPage.test.tsx` | 2026-11-01 |
 | [D-237](D-237-sdk-boundary-and-source-consumption.md) | SDK **只放契约**（零依赖、不含 fetch）；三消费者各一个垫片；`[hertz]` 在**注册表**校验 | `arborist/sdk/tests/*` + `arborist/tests/contract-fixture.test.ts` + Axiforge `arboristBridge.test.ts` | 2026-11-01 |
+| [D-238](D-238-ai-layer-content-ports.md) | **AI 适配器不 import 内容业务**：洞察后缀/标题清洗/kokoro 三个端口由组合根注入；未注入=中性 | `tests/test_ai_layer_boundaries.py`（AST + import 阻断）+ `tests/test_ai_router.py` | 2026-12-16 |
 | ~~D-001…D-230~~ | [`../archive/DECISIONS.md`](../archive/DECISIONS.md) | — | 2026-10-17 前 |
 
 ## 编号规则
@@ -100,6 +101,8 @@
 | D-237 | 注册表删掉 `[hertz]` 校验 | 1 red |
 | D-237 | Hub 给没有 `[hertz]` 的成员伪造 `["health"]` | 1 red |
 | D-237 | Axiforge 桥接失败后重试一次 | 1 red |
+| D-238 | `router.py` 顶层加 `from backend.monoline import display_text` | 2 red（静态 + 阻断） |
+| D-238 | 组合根不传 `tidy_title` 端口 | 1 red（接线判据） |
 
 > compose 的判据曾写错过一版：量的是成片**视频流**长度，而缺陷撑长的是**音频**，
 > 于是变异打不红。改成量两条流**之差**才咬住——判据测错了东西等于没有判据。

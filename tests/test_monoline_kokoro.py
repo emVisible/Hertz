@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from backend.ai.providers.kokoro import KokoroProvider
 from backend.monoline import tts_zh
+from backend.monoline.kokoro_provider import KokoroProvider
 
 REPO = Path(__file__).resolve().parent.parent
 WEIGHTS = ("data/models/kokoro/models/kokoro-v1.0.onnx",

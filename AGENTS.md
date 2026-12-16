@@ -69,6 +69,7 @@ Axiforge 的 `apps/web/src/shared/platform/arboristSdk.ts`），不是包依赖�
 | 8 | **异步富集（Shiki / Mermaid）接同步渲染管线**：先出 hljs 产物再升级、失败保留旧产物且失败可见 | mdcore `theme/shiki.test.ts`、`theme/mermaid.test.ts` |
 | 9 | **机翻不许带解码退化循环**：字幕里出现「正在 正在 正在」是 ct2 解码退化，不是脏素材也不是清洗链拼接 | `tests/test_translate_engine.py`（13 条，五组变异） |
 | 10 | **平台 Hub 不许反向依赖内容业务**：`backend/hub/**` 不 import pipeline/monoline/采集/发布/领域模型/调度，也不 import `sqlalchemy`/`alembic`；业务模块不得 import `backend.hub` | `tests/test_platform_boundaries.py`（子解释器里装 import 阻断器再 import，带「阻断器真的拦得住」的对照组） |
+| 11 | **Hertz 通用 AI 适配器不许 import 内容业务**（M3 前置，D-238）：`backend/ai/**` 不 import `backend.pipeline` / `backend.monoline`（含函数内 lazy import）；内容增强经 `backend/ai/ports.py` 三个端口在组合根注入 | `tests/test_ai_layer_boundaries.py`（AST 扫全 import + 阻断器子解释器 + 组合根接线判据） |
 
 ## 3. 已经踩过的坑（每条都有判据了，别踩回去）
 

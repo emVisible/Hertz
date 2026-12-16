@@ -44,8 +44,8 @@ async def health():
     """Setup 自检：Kokoro 权重/TTS/ffmpeg/音色数 + HyperFrames 渲染链（node/CLI/Chrome）。"""
     import shutil
 
-    from backend.ai.providers.kokoro import KokoroProvider
     from backend.monoline.hf import HF_VERSION, chrome_available, node_major, resolve_node_bin
+    from backend.monoline.kokoro_provider import KokoroProvider
 
     try:
         node_bin = resolve_node_bin()
@@ -207,7 +207,7 @@ async def serve_brand_logo():
 
 @router.get("/voices")
 async def list_voices():
-    from backend.ai.providers.kokoro import KokoroProvider
+    from backend.monoline.kokoro_provider import KokoroProvider
 
     return {"voices": KokoroProvider.voices(), "default": "zf_xiaoxiao"}
 
@@ -368,9 +368,9 @@ async def voice_sample(voice_id: str):
     """音色试听 wav（data/cache/voice-sample 缓存；缺权重 502 明示）。"""
     from fastapi.responses import FileResponse
 
-    from backend.ai.providers.kokoro import KokoroProvider
     from backend.infrastructure.storage import file_store
     from backend.monoline import voices as _voices
+    from backend.monoline.kokoro_provider import KokoroProvider
 
     if not _voices.is_known_voice(voice_id):
         raise HTTPException(status_code=404, detail=f"未知音色 {voice_id}")

@@ -172,4 +172,13 @@ def prompt_suffix(latest_insight: dict | None) -> str:
     return f"\n\n频道洞察（基于本账号 {gen} 前的发布数据，创作时参考）：\n{body}"
 
 
-__all__ = ["generate_insights", "latest", "prompt_suffix"]
+async def ai_prompt_suffix() -> str:
+    """→ TaskRouter 的 `insight_suffix` 端口（D-238）：最新洞察的 prompt 后缀。
+
+    AI 层不再 import 本模块；组合根把它注入 TaskRouter。无洞察时 `prompt_suffix(None)`
+    返回 ""，与旧行为一致。
+    """
+    return prompt_suffix(await latest())
+
+
+__all__ = ["ai_prompt_suffix", "generate_insights", "latest", "prompt_suffix"]

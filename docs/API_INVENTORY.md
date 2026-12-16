@@ -34,6 +34,7 @@
 `GET /api/ai/templates`
 `GET /api/ai/trace`
 `POST /api/ai/tts/test`
+`GET /api/arbor/status`
 `GET /api/brief-groups`
 `POST /api/brief-groups`
 `DELETE /api/brief-groups/{group_id}`

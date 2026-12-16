@@ -17,6 +17,7 @@ import re
 import time
 from dataclasses import dataclass
 
+from backend.ai.ports import InsightSuffixProvider, TitleCleaner, TTSProviderFactory
 from backend.ai.prompts import score as score_prompts
 from backend.ai.prompts import script as script_prompts
 from backend.ai.prompts import title as title_prompts
@@ -55,11 +56,19 @@ class TaskRouter:
         image=None,  # 兼容旧测试注入（v3.0 起图像走注册表，此参数仅测试兜底）
         tts=None,  # 同上
         llm: LLMProvider | None = None,  # 测试注入的 fake LLM（注册表模式外的兼容入口）
+        *,
+        insight_suffix: InsightSuffixProvider | None = None,
+        tidy_title: TitleCleaner | None = None,
+        tts_providers: dict[str, TTSProviderFactory] | None = None,
     ) -> None:
         self._registry = registry or ProviderRegistry()
         self._image = image  # 测试兜底；正式路径走注册表
         self._tts = tts
         self._llm_provider: LLMProvider | None = llm  # 测试注入 fake 时使用
+        # 内容增强端口（M3 前置，D-238）：backend/ai 不 import 内容业务，由组合根注入。
+        self._insight_suffix_provider = insight_suffix
+        self._tidy_title: TitleCleaner = tidy_title or (lambda text: text)
+        self._tts_providers: dict[str, TTSProviderFactory] = dict(tts_providers or {})
 
     # ----- capability introspection（兼容旧 API） -----
 
@@ -367,14 +376,17 @@ class TaskRouter:
         persona = str(getattr(settings, "channel_persona", "") or "").strip()
         return f"\n\n频道人设（务必遵守）：\n{persona}" if persona else ""
 
-    @staticmethod
-    async def _insight_suffix() -> str:
+    async def _insight_suffix(self) -> str:
         """频道洞察注入（v0.19 数据飞轮）：评分 rubric 参考本账号历史表现。
-        读取最新洞察；任何异常静默跳过（洞察是增强不是依赖）。"""
-        try:
-            from backend.pipeline.insights import latest, prompt_suffix
 
-            return prompt_suffix(await latest())
+        实现由内容应用通过 `insight_suffix` 端口注入（D-238）；任何异常静默跳过
+        （洞察是增强不是依赖，未注入等于没有洞察）。
+        """
+        provider = self._insight_suffix_provider
+        if provider is None:
+            return ""
+        try:
+            return await provider()
         except Exception:  # noqa: BLE001 — 洞察失败不阻塞评分
             return ""
 
@@ -417,10 +429,9 @@ class TaskRouter:
             data = self._extract_json(text)
             if data is None:
                 return TitleResult(title=script[:40], tags=[], description="")
-            # Phase 4.2 地基回哺：AI 标题/描述过 monoline display_text.tidy——
-            # 首尾冗余标点清理（句中保留），上屏/发布标题单一 owner。
-            from backend.monoline.display_text import tidy as _tidy
-
+            # Phase 4.2 地基回哺：AI 标题/描述过内容应用的展示文本清洗（首尾冗余
+            # 标点清理、句中保留）——清洗实现由 `tidy_title` 端口注入（D-238）。
+            _tidy = self._tidy_title
             alts = [_tidy(a)[:80] for a in (data.get("alternatives") or [])]
             alts = [str(a).strip() for a in alts]
             title = _tidy(str(data.get("title", "")))[:80]
@@ -482,14 +493,16 @@ class TaskRouter:
         if resolved is None:
             raise RuntimeError("TTS provider not configured")
         protocol = resolved.get("protocol") or "edge_tts"
-        if protocol == "kokoro":
-            from backend.ai.providers.kokoro import KokoroProvider
-
-            provider = KokoroProvider()
-        else:
+        if protocol == "edge_tts":
             from backend.ai.providers.edge_tts import EdgeTTSProvider
 
-            provider = EdgeTTSProvider()
+            factory = EdgeTTSProvider
+        else:
+            # 本地/内容侧连接器（kokoro 等）由组合根注入（D-238）；没有就明确报错。
+            factory = self._tts_providers.get(protocol)
+            if factory is None:
+                raise RuntimeError(f"TTS provider not configured for protocol: {protocol}")
+        provider = factory()
         try:
 
             # 显式 voice 优先；否则用角色配置的音色（模型 key）

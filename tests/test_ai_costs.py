@@ -359,9 +359,11 @@ async def test_insights_generate_and_inject(client, monkeypatch) -> None:
             yield '{"total": 7.0, "dimensions": {}, "reasons": []}'
 
     from backend.ai.router import TaskRouter
+    from backend.pipeline.insights import ai_prompt_suffix
 
     old_engine_ai = registry.pipeline.engine.ai
-    registry.pipeline.engine.ai = TaskRouter(llm=StreamFake())
+    # 洞察后缀是内容端口，由组合根注入（D-238）；单测里直接传同一实现。
+    registry.pipeline.engine.ai = TaskRouter(llm=StreamFake(), insight_suffix=ai_prompt_suffix)
     try:
 
         async with session_factory() as session:

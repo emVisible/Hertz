@@ -4,6 +4,7 @@ import pytest
 
 from backend.ai.router import AIRouter
 from backend.ai.types import ChatMessage, ImageResult, ScoreResult
+from backend.monoline.display_text import tidy
 
 
 class FakeLLM:
@@ -76,15 +77,30 @@ async def test_image_route_delegates() -> None:
 
 @pytest.mark.asyncio
 async def test_title_tidies_edge_punctuation() -> None:
-    """Phase 4.2：AI 标题/描述过 display_text.tidy（首尾冗余标点清理，句中保留）。"""
+    """Phase 4.2：AI 标题/描述过 display_text.tidy（首尾冗余标点清理，句中保留）。
+
+    tidy 由内容应用通过 `tidy_title` 端口注入（D-238）——这里显式传，不靠 import 隐式生效。
+    """
     llm = FakeLLM(
         ['{"title": "震惊！三句话讲透AI。。。", "tags": ["a"],'
          ' "description": "句中，保留。尾巴。。。",'
          ' "alternatives": ["备选。。。", "震惊！三句话讲透AI。。。"]}']
     )
-    router = AIRouter(llm=llm, image=None, tts=None)
+    router = AIRouter(llm=llm, image=None, tts=None, tidy_title=tidy)
     result = await router.title_and_tags(script="正文", content="c")
     assert result.title == "震惊！三句话讲透AI"
     assert result.description == "句中，保留。尾巴"
     # 去重用 tidy 后标题比较：与主标题相同的备选被剔除
     assert result.alternatives == ["备选"]
+
+
+@pytest.mark.asyncio
+async def test_content_ports_default_to_neutral() -> None:
+    """未注入内容端口时是**中性**行为：不清洗、无洞察后缀——不偷偷借用内容实现。"""
+    llm = FakeLLM(
+        ['{"title": "标题。。。", "tags": [], "description": "尾巴。。。", "alternatives": []}']
+    )
+    router = AIRouter(llm=llm, image=None, tts=None)
+    result = await router.title_and_tags(script="正文", content="c")
+    assert result.title == "标题。。。"
+    assert result.description == "尾巴。。。"

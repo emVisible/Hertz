@@ -13,6 +13,20 @@
 
 （暂无）
 
+## [0.40.0] - 2026-12-16
+
+**M3 前置（D-238）：AI 适配器与内容业务解耦；Hertz 作为第一个成员自报健康。**
+
+- `backend/ai/**` 不再 import `backend.pipeline` / `backend.monoline`：洞察后缀、标题清洗、
+  kokoro 连接器三个端口从 `backend/ai/ports.py` 注入，组合根（`ServiceRegistry.initialize`）接线
+- `KokoroProvider` 移入 `backend/monoline/kokoro_provider.py`（monoline 融合域）；TaskRouter
+  的 TTS 分派改为 `tts_providers` 注册表，未知协议显式报错而不是静默落到 `edge_tts`
+- 判据 4 条：AST 扫 `backend/ai` 含函数内 import + import 阻断器子解释器 + 组合根接线断言 +
+  未注入端口的中性默认；变异 2 组全红（D-238）
+- 新增 `GET /api/arbor/status`（Arborist 状态契约：`state`/`line`，本地检查、不探网络、<1KB，
+  DB 故障映射 `error`、其余检查项异常映射 `degraded`）；Hertz 自己的 `app.toml` 补
+  `[hertz] contract = 1 / capabilities = ["health"]`——第一个成员首次真正声明能力
+
 ## [0.39.0] - 2026-11-01
 
 **平台化第二期（M2）：最小 SDK + `[hertz]` 段落地 + Axiforge 接入。契约从「夹具」变成「可校验」。**

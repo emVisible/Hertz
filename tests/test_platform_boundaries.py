@@ -189,6 +189,24 @@ def test_hub_never_manages_processes() -> None:
     assert not offenders, f"Hub 里出现了进程管理痕迹（越权成 supervisor）：{offenders}"
 
 
+def test_hertz_own_manifest_declares_health_with_a_real_endpoint() -> None:
+    """Hertz 自己的 app.toml 声明 [hertz] health —— 且后端真有那个端点（不自封）。
+
+    「只声明做得到的事」：声明了 health，就必须有 /api/arbor/status 实现。
+    """
+    import tomllib
+
+    from backend.main import app
+
+    doc = tomllib.loads((ROOT / "app.toml").read_text(encoding="utf-8"))
+    hertz = doc.get("hertz")
+    assert isinstance(hertz, dict), "Hertz 自己的 app.toml 缺 [hertz] 段"
+    assert hertz.get("contract") == 1
+    assert "health" in hertz.get("capabilities", [])
+    # 声明的能力必须有对应实现
+    assert "/api/arbor/status" in app.openapi()["paths"]
+
+
 def test_hub_route_is_wired_into_the_app() -> None:
     """组合根必须登记 Hub，否则这一整套就是死代码。"""
     from backend.main import app

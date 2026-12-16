@@ -1,0 +1,11 @@
+name  = "hertz"
+title = "Hertz"
+type  = "app"
+open  = "ai.hertz.app"
+icon  = "electron/build/icon.png"
+notes = "成品 = electron/release/mac-arm64/Hertz.app（pnpm --filter hertz-electron build:dir）；用 bundle id 才能查运行态"
+
+# 平台增强（M2 落地）：声明实现了 /api/arbor/status 健康契约（health capability）
+[hertz]
+contract = 1
+capabilities = ["health"]

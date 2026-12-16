@@ -188,7 +188,7 @@ class MonolineService:
     async def _tts(self):
         if self._tts_provider is not None:
             return self._tts_provider
-        from backend.ai.providers.kokoro import KokoroProvider
+        from backend.monoline.kokoro_provider import KokoroProvider
 
         return KokoroProvider()
 

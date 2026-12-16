@@ -98,8 +98,18 @@ class ServiceRegistry:
         self.settings = settings
         self._migrate_legacy_output()
         # v3.0：图像/TTS 全部走 Provider 注册表（TaskRouter 按角色解析）。
-        # 无构造注入——应用层只依赖 TaskRouter 的稳定接口。
-        self.ai = TaskRouter(registry=self.providers)
+        # M3 前置（D-238）：内容增强（洞察后缀 / 标题清洗 / kokoro 连接器）从这里注入，
+        # backend/ai 不 import pipeline / monoline——换应用复用 AI 底座不拖整个内容域。
+        from backend.monoline.display_text import tidy as _tidy_display_text
+        from backend.monoline.kokoro_provider import KokoroProvider
+        from backend.pipeline.insights import ai_prompt_suffix
+
+        self.ai = TaskRouter(
+            registry=self.providers,
+            insight_suffix=ai_prompt_suffix,
+            tidy_title=_tidy_display_text,
+            tts_providers={"kokoro": KokoroProvider},
+        )
         from backend.pipeline.collectors.reddit import RedditCollector
 
         self.pipeline.engine.ai = self.ai
