@@ -23,21 +23,60 @@ from backend.hub.service import HubService
 class StubClient:
     """只实现 HubService 用到的三个成员；记录外呼次数用于「零外呼」判据。"""
 
-    def __init__(self, result: CapabilityResult, base_url: str = "http://127.0.0.1:8790"):
+    def __init__(
+        self,
+        result: CapabilityResult,
+        dispatch_result: CapabilityResult | None = None,
+        base_url: str = "http://127.0.0.1:8790",
+    ):
         self._result = result
+        self._dispatch_result = dispatch_result or CapabilityResult.ok({})
         self.base_url = base_url
-        self.dispatch_calls: list[tuple[str, str]] = []
+        self.fetch_calls = 0
+        self.dispatch_calls: list[dict] = []
 
     async def fetch_apps(self) -> CapabilityResult:
+        self.fetch_calls += 1
         return self._result
 
-    async def dispatch(self, name: str, action: str) -> CapabilityResult:
-        self.dispatch_calls.append((name, action))
-        return CapabilityResult.ok({})
+    async def dispatch(
+        self, name: str, action: str, *, credential: str | None = None, client_name: str = "hertz"
+    ) -> CapabilityResult:
+        self.dispatch_calls.append(
+            {"name": name, "action": action, "credential": credential, "client_name": client_name}
+        )
+        return self._dispatch_result
 
 
-def _service(payload: dict, **kwargs) -> HubService:
-    return HubService(StubClient(CapabilityResult.ok(payload)), **kwargs)
+class StubPairing:
+    def __init__(self, credential: str | None = "test-credential-1234567890abcdef"):
+        self._credential = credential
+
+    def credential_for(self, app: str) -> str | None:
+        return self._credential if app == "arborist" else None
+
+
+class StubAudit:
+    def __init__(self) -> None:
+        self.entries: list[dict] = []
+
+    def record(self, **entry) -> None:
+        self.entries.append(entry)
+
+
+def _service(
+    payload: dict,
+    *,
+    credential: str | None = "test-credential-1234567890abcdef",
+    dispatch_result: CapabilityResult | None = None,
+    **kwargs,
+) -> HubService:
+    return HubService(
+        StubClient(CapabilityResult.ok(payload), dispatch_result),
+        pairing=StubPairing(credential),
+        audit=StubAudit(),
+        **kwargs,
+    )
 
 
 async def test_snapshot_uses_shared_contract_fixture():
@@ -132,6 +171,7 @@ async def test_platform_section_is_forwarded_for_enhanced_members_only():
     assert by_name["axiforge"]["entry"] == "/studio/projects"
     assert by_name["hertz"]["capabilities"] == ["health", "ai-text"]
     assert by_name["hertz"]["entry"] is None
+    assert by_name["arborist"]["capabilities"] == ["actions"]
     assert by_name["ametrine"]["capabilities"] == []
     assert by_name["ametrine"]["entry"] is None
 
@@ -184,7 +224,7 @@ async def test_missing_apps_array_is_an_error_not_an_empty_list():
 
 async def test_upstream_failure_passes_through_untouched():
     unavailable = CapabilityResult.unavailable("arborist_unreachable", "ConnectError")
-    service = HubService(StubClient(unavailable))
+    service = HubService(StubClient(unavailable), pairing=StubPairing(), audit=StubAudit())
 
     result = await service.snapshot()
 
@@ -192,20 +232,33 @@ async def test_upstream_failure_passes_through_untouched():
 
 
 async def test_declared_action_is_dispatched():
-    client = StubClient(CapabilityResult.ok({}))
-    service = HubService(client)
+    payload = arbor_payload()
+    client = StubClient(CapabilityResult.ok(payload))
+    audit = StubAudit()
+    service = HubService(client, pairing=StubPairing(), audit=audit)
 
     result = await service.dispatch("ametrine", "open")
 
     assert result.status == "ok"
     assert result.value == {"app": "ametrine", "action": "open"}
-    assert client.dispatch_calls == [("ametrine", "open")]
+    assert client.dispatch_calls == [
+        {
+            "name": "ametrine",
+            "action": "open",
+            "credential": "test-credential-1234567890abcdef",
+            "client_name": "hertz",
+        }
+    ]
+    assert audit.entries[-1]["status"] == "ok"
+    assert audit.entries[-1]["target"] == "ametrine"
+    assert audit.entries[-1]["action"] == "open"
 
 
 async def test_undeclared_action_is_refused_without_any_call():
-    """M1 只开 `open`。`stop` 要等到 M4 的配对与审计一起交付（spec §5.3.6）。"""
-    client = StubClient(CapabilityResult.ok({}))
-    service = HubService(client)
+    """M4 仍只开 `open`；`start`/`stop` 未进 allowlist，零外呼。"""
+    payload = arbor_payload()
+    client = StubClient(CapabilityResult.ok(payload))
+    service = HubService(client, pairing=StubPairing(), audit=StubAudit())
 
     result = await service.dispatch("ametrine", "stop")
 
@@ -216,8 +269,9 @@ async def test_undeclared_action_is_refused_without_any_call():
 
 async def test_invalid_member_id_is_refused_without_any_call():
     """名字会被拼进 URL 路径——不校验就是自己开了个路径穿越的入口。"""
-    client = StubClient(CapabilityResult.ok({}))
-    service = HubService(client)
+    payload = arbor_payload()
+    client = StubClient(CapabilityResult.ok(payload))
+    service = HubService(client, pairing=StubPairing(), audit=StubAudit())
 
     result = await service.dispatch("../../etc/passwd", "open")
 

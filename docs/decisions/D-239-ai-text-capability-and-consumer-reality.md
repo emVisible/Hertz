@@ -55,7 +55,7 @@
   `messages` 1..32 条、单条 ≤8000、总长 ≤32000、temperature 0..2、max_tokens 1..4096。
 - 响应：`{status:"ok", value:{text, provider?, model?}}`；失败为
   `{status, reason, detail?}`。六个服务端 reason 与两个客户端 reason 见
-  [`docs/CAPABILITIES.md`](CAPABILITIES.md)。
+  [`CAPABILITIES.md`](../CAPABILITIES.md)。
 - 适配器在调用前校验形状与契约版本；坏请求不消耗模型调用；调用用 `asyncio.wait_for`
   强制超时；`ProviderNotConfiguredError` / `ProviderCredentialError` 是 `RuntimeError`
   子类（兼容既有 `except RuntimeError`），由适配器按类型映射到不同 reason。

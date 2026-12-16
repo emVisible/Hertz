@@ -12,7 +12,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 
-import { hubApi, type HubApp, type HubLightState, type HubResult, type HubSnapshot } from '../../api/hub'
+import {
+  hubApi,
+  type HubApp,
+  type HubLightState,
+  type HubPairing,
+  type HubResult,
+  type HubSnapshot,
+} from '../../api/hub'
 import { Badge, Button, Card, EmptyState, Icon, QueryErrorState, SkeletonList, useToast } from '../../components/ui'
 
 /** 轮询间隔：与 Arborist 自己的 poll_interval_ms（10s）同量级，比它密没有意义。 */
@@ -116,6 +123,48 @@ function AppRow({
   )
 }
 
+
+/** M4：写动作需要与执行应用配对（随机凭据，存在各自用户配置目录）。 */
+function PairingBar({
+  item,
+  busy,
+  onPair,
+  onUnpair,
+}: {
+  item: HubPairing
+  busy: boolean
+  onPair: () => void
+  onUnpair: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div
+      data-testid="hub-pairing"
+      className="flex items-center justify-between gap-3 border border-border bg-surface-1 px-3 py-2"
+    >
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-text-primary">{t('hub.pairing.title')}</span>
+          <Badge tone={item.paired ? 'success' : 'warning'}>
+            {item.paired ? t('hub.pairing.paired') : t('hub.pairing.unpaired')}
+          </Badge>
+          <span className="font-mono text-[11px] text-text-disabled">{item.app}</span>
+        </div>
+        <p className="mt-0.5 text-[11px] text-text-secondary">{t('hub.pairing.hint')}</p>
+      </div>
+      {item.paired ? (
+        <Button size="sm" variant="secondary" data-testid="hub-unpair" loading={busy} onClick={onUnpair}>
+          {t('hub.pairing.unpair')}
+        </Button>
+      ) : (
+        <Button size="sm" data-testid="hub-pair" loading={busy} onClick={onPair}>
+          {t('hub.pairing.pair')}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 function UnavailableState({
   result,
 }: {
@@ -200,24 +249,60 @@ export function HubPage() {
   const toast = useToast()
   const reason = useReasonText()
   const [opening, setOpening] = useState<string | null>(null)
+  const [pairBusy, setPairBusy] = useState(false)
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['hub-apps'],
     queryFn: hubApi.apps,
     refetchInterval: POLL_MS,
   })
+  const {
+    data: pairingsData,
+    refetch: refetchPairings,
+  } = useQuery({
+    queryKey: ['hub-pairings'],
+    queryFn: hubApi.pairings,
+    refetchInterval: POLL_MS,
+  })
+  const pairingItems =
+    pairingsData && (pairingsData.status === 'ok' || pairingsData.status === 'degraded')
+      ? pairingsData.value.items
+      : null
+  const pairingItem = pairingItems?.find((it) => it.app === 'arborist')
 
   const handleOpen = async (name: string) => {
     setOpening(name)
     try {
       const result = await hubApi.open(name)
       if (result.status === 'ok') return
-      // 派发失败要说清是哪一类：不可达 / 未声明动作 / 成员不存在，处置完全不同。
+      // 派发失败要说清是哪一类：不可达 / 未声明动作 / 成员不存在 / 未配对，处置完全不同。
       toast(reason(result.reason), 'error')
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), 'error')
+      // M4 鉴权失败走 HTTP 401/403（body.detail = reason 码），api 层把它抛成 ApiError。
+      toast(reason(e instanceof Error ? e.message : String(e)), 'error')
     } finally {
       setOpening(null)
+    }
+  }
+
+  const handlePairing = async (kind: 'pair' | 'unpair') => {
+    setPairBusy(true)
+    try {
+      const result =
+        kind === 'pair' ? await hubApi.pair('arborist') : await hubApi.unpair('arborist')
+      if (result.status !== 'ok') {
+        toast(reason(result.reason), 'error')
+        return
+      }
+      toast(
+        t(kind === 'pair' ? 'hub.pairing.pairedToast' : 'hub.pairing.unpairedToast'),
+        'success',
+      )
+      await Promise.all([refetchPairings(), refetch()])
+    } catch (e) {
+      toast(reason(e instanceof Error ? e.message : String(e)), 'error')
+    } finally {
+      setPairBusy(false)
     }
   }
 
@@ -248,6 +333,15 @@ export function HubPage() {
           {t('hub.refresh')}
         </Button>
       </header>
+
+      {pairingItem && (
+        <PairingBar
+          item={pairingItem}
+          busy={pairBusy}
+          onPair={() => void handlePairing('pair')}
+          onUnpair={() => void handlePairing('unpair')}
+        />
+      )}
 
       {isLoading ? (
         <SkeletonList rows={4} />

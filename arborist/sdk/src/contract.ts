@@ -30,7 +30,7 @@ export type LightState =
  * 能力 ID 的全集。包含**已接受**与**预留**两部分：
  * 预留项（notify / files）在对应阶段落地前不许被声明，否则校验器拒绝。
  */
-export type CapabilityId = 'health' | 'deep-link' | 'notify' | 'files' | 'ai-text'
+export type CapabilityId = 'health' | 'deep-link' | 'notify' | 'files' | 'ai-text' | 'actions'
 
 export interface CapabilitySpec {
   readonly id: CapabilityId
@@ -46,6 +46,7 @@ export const ALL_CAPABILITY_IDS = [
   'notify',
   'files',
   'ai-text',
+  'actions',
 ] as const satisfies readonly CapabilityId[]
 
 // 编译期完整性：给 CapabilityId 加了新成员却没加进上面那个数组时，这一行会编译失败。
@@ -60,6 +61,9 @@ export const CAPABILITIES: Readonly<Record<string, CapabilitySpec>> = {
   // M3（D-239）：第一个共享业务能力的**提供方**声明（Hertz）。消费者不声明它——
   // 声明意味着「我实现了这个能力」，不是「我想调用它」。
   'ai-text': { id: 'ai-text', version: 1, requiresEntry: false },
+  // M4（D-240）：动作执行器的能力声明（Arborist 提供受控动作端点）。Hub 的动作
+  // allowlist 要求执行应用声明它；不声明即拒绝（spec §5.3.4）。
+  actions: { id: 'actions', version: 1, requiresEntry: false },
 }
 
 /** 预留但尚未接受的能力。声明它们会让校验器以专门的原因码拒绝，而不是含糊的「未知」。 */

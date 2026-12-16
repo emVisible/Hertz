@@ -29,7 +29,13 @@
       "name": "arborist",
       "title": "Arborist",
       "type": "menubar",
-      "state": "running"
+      "state": "running",
+      "hertz": {
+        "contract": 1,
+        "capabilities": [
+          "actions"
+        ]
+      }
     },
     {
       "name": "thistelles",

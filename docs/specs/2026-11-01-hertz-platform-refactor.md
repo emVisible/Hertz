@@ -4,7 +4,8 @@
 - 状态：实施中 —— M0 + M1 + M2 已交付（0.38.0 / 0.39.0；D-236、D-237）；M3 前置（AI 适配器
   与内容业务解耦 + Hertz 自报健康）已交付（0.40.0，D-238）；M3 的**提供方与契约**已交付
   （0.41.0：`ai-text` v1，D-239），**消费方（Axiforge）支线因 ADR-031 不再适用、未验收**；
-  M4–M6 未开始
+  M4 已交付（0.42.0：配对凭据 + `(arborist, actions, open)` allowlist + 审计 + 撤销 + CSRF，D-240）；
+  M5–M6 未开始
 - 范围：Hertz、Arborist、Axiforge；Ametrine 仅作为后续 Web 契约验证成员
 - 本文权威于：平台化目标架构、项目职责边界、迁移顺序与阶段验收
 
@@ -420,6 +421,11 @@ Axiforge 的 Rust/Tauri 壳、SQLite 事务、`.axsp` 和本地素材目录始�
 **回退**：Axiforge 切回原有 `draftDeps.model`；Hertz 内容业务继续走原有 TaskRouter。
 
 ### M4：Hub 写操作与授权
+
+> **实施记录（2026-12-16）**：M4 垂直切片只授权已证明的 `open` 动作：allowlist 三元组
+> `(arborist, actions, open)`，由 Arborist 的既有受控动作端点执行（spec §5.3.6 允许）；
+> 配对凭据、撤销、审计摘要与写端点 CSRF 已落地（0.42.0，D-240）。没有给目标应用新增
+> 动作端点契约或新动作（`start`/`stop` 仍未进 Hub allowlist）；配对初始化无交互确认 UI。
 
 **交付**
 

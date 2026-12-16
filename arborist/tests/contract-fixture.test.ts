@@ -140,6 +140,15 @@ describe('SDK 校验器接进注册表之后', () => {
     })
   })
 
+  it('Arborist 自己的清单声明 actions 能力且可解析', () => {
+    const repoRoot = join(FIXTURES, '../..')
+    const result = parseManifest(join(repoRoot, 'arborist', 'app.toml'), join(repoRoot, 'arborist'))
+
+    expect('error' in result).toBe(false)
+    if ('error' in result) return
+    expect(result.manifest.hertz).toEqual({ contract: 1, capabilities: ['actions'] })
+  })
+
   it('没有 [hertz] 的旧清单不会被 SDK 校验拦下（只登记，不增强）', () => {
     const file = join(FIXTURES, 'app-legacy.toml')
 

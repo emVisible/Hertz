@@ -5,3 +5,7 @@ open  = "Arborist"
 login = true
 icon  = "resources/icon.png"
 notes = "自己管自己"
+
+[hertz]
+contract = 1
+capabilities = ["actions"]

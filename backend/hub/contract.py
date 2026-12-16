@@ -30,9 +30,30 @@ LIGHT_STATES = frozenset(
     {"stopped", "starting", "running", "stopping", "error", "blocked", "degraded"}
 )
 
-#: Hub 现阶段允许派发的动作。**未列入即拒绝**，且在发请求之前就拒绝（spec §5.3.4）。
-#: 写能力的完整授权（配对凭据、审计、撤销）属于 M4，这里不提前开口子。
-HUB_ACTIONS = frozenset({"open"})
+@dataclass(frozen=True)
+class ActionSpec:
+    """一条允许派发的动作：动作 ID + 执行应用 + 该应用必须声明的能力。
+
+    allowlist 是三元组 ``(app_id, capability, action_id)``（spec §5.3.4）：
+    当前唯一一项是 ``(arborist, actions, open)``——被打开的目标应用 ``name``
+    只是参数，不走它自己的动作端点（M4 不为未证明的动作开口子）。
+    """
+
+    action: str
+    executor: str
+    capability: str
+
+
+#: 当前允许派发的动作。**未列入即拒绝**，且在发请求之前就拒绝（spec §5.3.4）。
+ACTION_ALLOWLIST: dict[str, ActionSpec] = {
+    "open": ActionSpec(action="open", executor="arborist", capability="actions"),
+}
+
+#: 兼容旧引用（M1 起就存在的名字）。
+HUB_ACTIONS = frozenset(ACTION_ALLOWLIST)
+
+#: 配对可针对的执行应用（从 allowlist 推导，不另立第二份清单）。
+PAIRABLE_APPS = frozenset(spec.executor for spec in ACTION_ALLOWLIST.values())
 
 # ---- reason 码：稳定、机器可读，前端按码取文案 ----------------------------------
 # 不要在这里写「人话」当唯一信息：界面是双语的，服务端夹带英文/中文都会有一半场景不对。
@@ -47,6 +68,11 @@ R_ARBORIST_PARTIAL = "arborist_partial"
 R_APP_UNKNOWN = "app_unknown"
 R_APP_INVALID_ID = "app_invalid_id"
 R_ACTION_NOT_ALLOWED = "action_not_allowed"
+# M4：授权层的拒绝（spec §5.3）。配对类走 HTTP 401/403，allowlist 类仍留在 body（200）。
+R_PAIRING_MISSING = "pairing_missing"
+R_PAIRING_INVALID = "pairing_invalid"
+R_CAPABILITY_NOT_DECLARED = "capability_not_declared"
+R_REQUEST_FORBIDDEN = "request_forbidden"
 
 #: 全部 reason 码（判据用它做「码必须能被界面翻译」的对照，别让新码悄悄漏掉文案）。
 REASON_CODES = frozenset(
@@ -62,6 +88,10 @@ REASON_CODES = frozenset(
         R_APP_UNKNOWN,
         R_APP_INVALID_ID,
         R_ACTION_NOT_ALLOWED,
+        R_PAIRING_MISSING,
+        R_PAIRING_INVALID,
+        R_CAPABILITY_NOT_DECLARED,
+        R_REQUEST_FORBIDDEN,
     }
 )
 
@@ -114,3 +144,17 @@ class CapabilityResult:
         if self.detail is not None:
             out["detail"] = self.detail
         return out
+
+
+class HubAuthError(Exception):
+    """配对鉴权层的拒绝：按 D-236 是 HTTP 层的 401/403，不进入 200+body 语义。
+
+    ``reason`` 是机器可读码（与 ``REASON_CODES`` 对齐），路由把它放进 HTTPException
+    的 detail；前端按码取文案。服务层不 import FastAPI，所以用这个纯异常转手。
+    """
+
+    def __init__(self, status_code: int, reason: str, detail: str | None = None) -> None:
+        super().__init__(detail or reason)
+        self.status_code = status_code
+        self.reason = reason
+        self.detail = detail or reason

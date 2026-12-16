@@ -23,6 +23,7 @@ from backend.hub.contract import (
     R_ARBORIST_NOT_LOOPBACK,
     R_ARBORIST_TIMEOUT,
     R_ARBORIST_UNREACHABLE,
+    R_PAIRING_INVALID,
     CapabilityResult,
 )
 from backend.infrastructure.net import client_kwargs, is_loopback_url
@@ -56,9 +57,42 @@ class ArboristClient:
         """读注册表快照。返回 `value` = Arborist 原始 ListResult（未做业务映射）。"""
         return await self._send("GET", "/api/apps")
 
-    async def dispatch(self, name: str, action: str) -> CapabilityResult:
-        """派发一个动作。只做传输，不做 allowlist 判断（那是 service 的职责）。"""
-        return await self._send("POST", f"/api/apps/{name}/{action}")
+    async def dispatch(
+        self,
+        name: str,
+        action: str,
+        *,
+        credential: str | None = None,
+        client_name: str = "hertz",
+    ) -> CapabilityResult:
+        """派发一个动作。只做传输，不做 allowlist 判断（那是 service 的职责）。
+
+        配对凭据走独立请求头（``X-Pair-Client`` / ``X-Pair-Credential``），
+        不再把固定头 ``X-Arbor`` 当身份（spec §5.3.2）。
+        """
+        return await self._send(
+            "POST",
+            f"/api/apps/{name}/{action}",
+            credential=credential,
+            client_name=client_name,
+        )
+
+    async def pair(self, credential: str, client_name: str = "hertz") -> CapabilityResult:
+        """把随机凭据登记到对端（首次配对）。只发请求，不落本地文件。"""
+        return await self._send(
+            "POST",
+            "/api/pair",
+            json_body={"client": client_name, "credential": credential},
+        )
+
+    async def unpair(self, credential: str, client_name: str = "hertz") -> CapabilityResult:
+        """让对端删掉这把凭据（撤销配对）。对端凭据不对会回 401 → pairing_invalid。"""
+        return await self._send(
+            "POST",
+            "/api/unpair",
+            credential=credential,
+            client_name=client_name,
+        )
 
     # ---- 内部 -------------------------------------------------------------------
 
@@ -76,15 +110,28 @@ class ArboristClient:
             )
         return None
 
-    async def _send(self, method: str, path: str) -> CapabilityResult:
+    async def _send(
+        self,
+        method: str,
+        path: str,
+        *,
+        json_body: dict | None = None,
+        credential: str | None = None,
+        client_name: str = "hertz",
+    ) -> CapabilityResult:
         blocked = self._guard()
         if blocked is not None:
             return blocked
 
+        headers = dict(ARBOR_HEADERS)
+        if credential:
+            headers["X-Pair-Client"] = client_name
+            headers["X-Pair-Credential"] = credential
+
         try:
             async with httpx.AsyncClient(
                 base_url=self._base_url,
-                headers=ARBOR_HEADERS,
+                headers=headers,
                 timeout=self._timeout_s,
                 # 回环必须绕开系统代理：开着 Clash 时 httpx 会把 127.0.0.1 塞进代理，
                 # 代理回 502 —— 症状是「Arborist 明明在跑，Hub 说不可达」。
@@ -94,7 +141,10 @@ class ArboristClient:
                 follow_redirects=False,
                 **client_kwargs(self._base_url),
             ) as client:
-                response = await client.request(method, path)
+                if json_body is not None:
+                    response = await client.request(method, path, json=json_body)
+                else:
+                    response = await client.request(method, path)
         except httpx.TimeoutException as exc:
             return CapabilityResult.unavailable(R_ARBORIST_TIMEOUT, type(exc).__name__)
         except httpx.HTTPError as exc:
@@ -107,6 +157,10 @@ class ArboristClient:
 
     def _interpret(self, response: httpx.Response, method: str) -> CapabilityResult:
         code = response.status_code
+        if code == 401:
+            # 对端不认这把配对凭据（未配对 / 被撤销 / 凭据错）。与「对端拒绝我们的
+            # 固定头」不同：这是授权层的失败，路由会把它转成 HTTP 401（D-240）。
+            return CapabilityResult.error(R_PAIRING_INVALID, "HTTP 401")
         if code == 403:
             # 对端活着，是我们没过它的 CSRF 防线——问题在 Hub 侧，别报成「不可达」。
             return CapabilityResult.error(R_ARBORIST_FORBIDDEN, "HTTP 403")

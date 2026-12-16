@@ -54,6 +54,8 @@ class FakeArbor:
         self.delay = 0.0
         self.base_url = ""
         self._payload = arbor_payload()
+        # M4：client -> credential（明文，替身够用；真实 Arborist 只存 sha256）。
+        self.pairings: dict[str, str] = {}
 
     # ---- 服务端 ---------------------------------------------------------------
 
@@ -76,11 +78,51 @@ class FakeArbor:
                 return JSONResponse({})
             return JSONResponse(self._payload)
 
-        @app.post("/api/apps/{name}/{action}")
-        async def app_action(name: str, action: str, request: Request):
+        @app.post("/api/pair")
+        async def pair(request: Request):
             self._record(request)
             if request.headers.get("x-arbor") != "1":
                 return PlainTextResponse("forbidden", status_code=403)
+            try:
+                body = await request.json()
+            except Exception:  # noqa: BLE001
+                return PlainTextResponse("invalid body", status_code=400)
+            client = body.get("client") if isinstance(body, dict) else None
+            credential = body.get("credential") if isinstance(body, dict) else None
+            if (
+                not isinstance(client, str)
+                or not client
+                or not isinstance(credential, str)
+                or len(credential) < 32
+            ):
+                return PlainTextResponse("invalid pairing", status_code=400)
+            existing = self.pairings.get(client)
+            if existing is not None and existing != credential:
+                return JSONResponse({"error": "already_paired"}, status_code=409)
+            self.pairings[client] = credential
+            return JSONResponse({"ok": True})
+
+        @app.post("/api/unpair")
+        async def unpair(request: Request):
+            self._record(request)
+            if request.headers.get("x-arbor") != "1":
+                return PlainTextResponse("forbidden", status_code=403)
+            if not self._pair_ok(request):
+                return PlainTextResponse("unauthorized", status_code=401)
+            client = request.headers.get("x-pair-client")
+            assert client is not None
+            self.pairings.pop(client, None)
+            return JSONResponse({"ok": True})
+
+        @app.post("/api/apps/{name}/{action}")
+        async def app_action(name: str, action: str, request: Request):
+            self._record(request)
+            # 与真实 Arborist 一致：X-Arbor 是 CSRF 防线（403 纯文本）。
+            if request.headers.get("x-arbor") != "1":
+                return PlainTextResponse("forbidden", status_code=403)
+            # M4：写动作还要求配对凭据；缺失/未配对/凭据错一律 401。
+            if not self._pair_ok(request):
+                return PlainTextResponse("unauthorized", status_code=401)
             if action not in {"open", "start", "stop"}:
                 return PlainTextResponse("", status_code=404)
             known = {a["name"] for a in self._payload["apps"]}
@@ -91,12 +133,23 @@ class FakeArbor:
 
         return app
 
+    def _pair_ok(self, request: Request) -> bool:
+        client = request.headers.get("x-pair-client")
+        credential = request.headers.get("x-pair-credential")
+        return bool(
+            isinstance(client, str)
+            and isinstance(credential, str)
+            and self.pairings.get(client) == credential
+        )
+
     def _record(self, request: Request) -> None:
         self.requests.append(
             {
                 "method": request.method,
                 "path": request.url.path,
                 "x_arbor": request.headers.get("x-arbor"),
+                "x_pair_client": request.headers.get("x-pair-client"),
+                "x_pair_credential_sent": bool(request.headers.get("x-pair-credential")),
             }
         )
 

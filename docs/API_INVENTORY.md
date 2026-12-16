@@ -92,6 +92,10 @@
 `GET /api/health`
 `GET /api/hub/apps`
 `POST /api/hub/apps/{name}/{action}`
+`GET /api/hub/audit`
+`GET /api/hub/pairings`
+`DELETE /api/hub/pairings/{app}`
+`POST /api/hub/pairings/{app}`
 `GET /api/layout`
 `POST /api/layout`
 `GET /api/layout/import/docs`

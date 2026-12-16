@@ -101,6 +101,13 @@ describe('能力声明', () => {
     expect(CAPABILITIES['ai-text']).toMatchObject({ id: 'ai-text', version: 1, requiresEntry: false })
   })
 
+  it('actions 在 M4 被接受（动作执行器声明它；Hub 的 allowlist 要求它）', () => {
+    const doc = { name: 'arborist', type: 'menubar', hertz: { contract: 1, capabilities: ['actions'] } }
+
+    expect(validateHertzSection(doc)).toEqual([])
+    expect(CAPABILITIES['actions']).toMatchObject({ id: 'actions', version: 1, requiresEntry: false })
+  })
+
   it('重复声明同一个能力 → 拒绝', () => {
     const doc = {
       name: 'axiforge',

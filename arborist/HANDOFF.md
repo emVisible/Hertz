@@ -16,9 +16,9 @@
 
 Arborist 是主人（emVisible，本地用户 `young`）的个人 app 中控台：常驻 macOS menu bar 的 Electron 应用，管理他自己开发的一批小软件（web 服务 / 桌面应用 / menu bar 守护三类）。它是《The Grove 个人数字生态蓝图》中 Grove 模块的落地形态——中控台先行，浏览器门户已随 v0.2.0 交付。定位一句话：**管点火，不管聚合；产品模式，不是开发模式**。
 
-当前状态：**v0.2.0 已发布**（dmg 在 `release/Arborist-0.2.0-arm64.dmg`），之后有一批**未发版**改动：清单目录（决策 9）、成员接入、门户文案修复、慢启动修复、`start_timeout_ms`、全局快捷键，以及 **M2 的平台契约落地**（`sdk/` 子包 + `[hertz]` 段校验 + `AppView.hertz`）。门禁一条命令跑 **88 个测试**（`tests/` 49 + `sdk/tests/` 39），全绿；M3 起 SDK 接受 `ai-text` 能力（只加词表与解析器，无传输）。
+当前状态：**v0.2.0 已发布**（dmg 在 `release/Arborist-0.2.0-arm64.dmg`），之后有一批**未发版**改动：清单目录（决策 9）、成员接入、门户文案修复、慢启动修复、`start_timeout_ms`、全局快捷键，以及 **M2 的平台契约落地**（`sdk/` 子包 + `[hertz]` 段校验 + `AppView.hertz`）。门禁一条命令跑 **98 个测试**（`tests/` 58 + `sdk/tests/` 40），全绿；SDK 接受 `ai-text`（M3）与 `actions`（M4）能力；M4 起写动作要配对凭据（对端只存哈希），门户用每启动注入的同源令牌。
 
-真实注册表有 **五个成员**：Arborist 自注册 + **Ametrine**（web；栈在跑时契约回 `ok`，绿）+ **Hertz**（app，v0.39.0，repo 内构建经 LaunchServices 注册）+ **Thistelles** / **MiniStat**（menubar，住清单目录）。**v1 验收的「三类 app 各至少一个真实成员」到此满足**；未注册目录剩 5 个。Ametrine 侧改动已提交（它自己 repo 的 `9d52dee`）；Hertz 与 **Axiforge** 的 `app.toml` 均已入库。
+真实注册表有 **五个成员**：Arborist 自注册 + **Ametrine**（web；栈在跑时契约回 `ok`，绿）+ **Hertz**（app，v0.42.0，repo 内构建经 LaunchServices 注册）+ **Thistelles** / **MiniStat**（menubar，住清单目录）。**v1 验收的「三类 app 各至少一个真实成员」到此满足**；未注册目录剩 5 个。Ametrine 侧改动已提交（它自己 repo 的 `9d52dee`）；Hertz 与 **Axiforge** 的 `app.toml` 均已入库。
 
 ## 架构速览
 
@@ -63,11 +63,16 @@ tests/              8 文件 48 用例
 9. **`[hertz]` 段由 `sdk/` 定义，注册表只做校验与转发**（M2）：本进程不实现任何能力语义。
    没有 `[hertz]` 段是合法状态（只登记不增强），坏清单一律在**解析时**变成错误——
    等消费端读的时候才发现，等于让坏数据一直躺在注册表里。
-10. **能力白名单分「未知」与「预留」两种拒绝**（M2，M3 起 `ai-text` 已接受）：`notify`/`files` 是平台还没
-    接受的能力，声明它们要报 `capability_not_accepted` 而不是含糊的「未知」——「还没做」和
-    「你写错了」排查方向不同。`ai-text` 表示**提供**共享文本生成能力（契约见 Hertz `docs/CAPABILITIES.md`）。
+10. **能力白名单分「未知」与「预留」两种拒绝**（M2，M3/M4 起 `ai-text`/`actions` 已接受）：`notify`/`files` 是平台
+    还没接受的能力，声明它们要报 `capability_not_accepted` 而不是含糊的「未知」——「还没做」和
+    「你写错了」排查方向不同。`ai-text` 表示**提供**共享文本生成能力（契约见 Hertz `docs/CAPABILITIES.md`）；
+    `actions` 表示提供受控动作端点（Arborist 自己声明，Hub 的 action allowlist 要求它）。
 11. **SDK 零运行时依赖，且不含任何传输实现**（M2）：没有 fetch / fs / child_process。
     `smol-toml` 只作为测试依赖出现在 `sdk/package.json` 的 devDependencies 里。
+12. **写动作要配对凭据，不拿 `X-Arbor` 当身份**（M4，Hertz D-240）：
+    `~/.arborist/pairings.json` 只存 sha256 哈希（0600）；写动作要求 `X-Pair-Client` /
+    `X-Pair-Credential`（缺失/错误/撤销一律 401）；`/api/pair` 仍只靠回环 + `X-Arbor` +
+    冲突保护；只读 `/api/apps` 不要求配对；门户用每次启动生成的同源内存令牌。
 
 ## 工作纪律（主人明确的协作方式）
 
@@ -82,7 +87,7 @@ tests/              8 文件 48 用例
 
 ```
 pnpm dev            # 开发运行：保留 Dock 图标并在启动时自动打开面板；打包版仍是纯菜单栏（快捷键兜底）
-pnpm typecheck && pnpm test && pnpm build   # 验收三件套（pnpm test 含 sdk/tests，合计 88 条）
+pnpm typecheck && pnpm test && pnpm build   # 验收三件套（pnpm test 含 sdk/tests，合计 98 条）
 pnpm preview:ui     # 浏览器调 dropdown UI（mock 数据，不起 Electron）
 pnpm preview:portal # 浏览器调门户页（假数据，端口 5178）
 pnpm dist           # 打 dmg（必须带镜像环境变量，见下）

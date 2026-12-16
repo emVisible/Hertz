@@ -1,6 +1,6 @@
 # CAPABILITIES.md —— 共享能力契约
 
-- 日期：2026-12-16 · 状态：`ai-text` v1 已交付（提供方 + 契约 + SDK 解析器）；**尚无消费者实装**
+- 日期：2026-12-16 · 状态：`ai-text` v1 已交付（提供方 + 契约 + SDK 解析器）；**尚无消费者实装**；`actions` 标记同批接受（M4）
 - 本文权威于：**共享能力的线格式、版本、故障分类与命名空间**（`docs/HUB.md` 只管 Hub 自己的端点）
 - 上游：总体规格 [`specs/2026-11-01-hertz-platform-refactor.md`](specs/2026-11-01-hertz-platform-refactor.md) §4 / §7 M3
 - 为什么这么取舍：[`decisions/D-239-ai-text-capability-and-consumer-reality.md`](decisions/D-239-ai-text-capability-and-consumer-reality.md)
@@ -25,6 +25,7 @@
 | 请求里的版本字段 | `contract`（整数，必须 ≥1） |
 | 协商 | 相等可读；**更旧仍可读**（增量变更不逼消费者升级）；`contract` 缺失/非法/大于提供方版本 → `ai_text_contract_incompatible` |
 | 声明位置 | 提供方的 `app.toml` `[hertz].capabilities`（声明 = 我**实现**了它；消费者不声明） |
+| 已接受的能力 ID | `health` / `deep-link` / `ai-text` / `actions`（M4 动作执行器标记，见 §3.5） |
 | HTTP 方法/路径 | `POST /api/capabilities/ai-text`（能力级路径，不叫 `/api/ai/...`——那是内容应用的内部管理面） |
 
 ## 3. `ai-text` v1
@@ -105,6 +106,17 @@ SDK 的 `parseAiTextResponse` 会把线格式收敛成 `CapabilityResult<AiTextV
   不写任何应用数据的能力——但仍会消耗 Hertz 的模型额度，所以 M4 之前别把它暴露到非回环地址。
 - 公共 `app.toml` 只写能力名；模型、密钥、业务配置不进 manifest，也不进 Hub 快照
   （`tests/test_hub_service.py::test_snapshot_never_forwards_secret_fields_from_manifest`）。
+
+### 3.5 `actions` 能力（M4 动作执行器标记）
+
+`actions` v1 **不是**一个可直接调用的数据能力（没有独立的请求/响应线格式），而是动作执行器的
+声明标记：Arborist 在自己的 `app.toml` 里声明 `capabilities = ["actions"]`，Hub 的动作
+allowlist 要求 `(arborist, actions, open)` 三元组里的这个能力被声明；没声明就拒绝该动作。
+
+实际的动作线格式仍是 Arborist 的公开 HTTP 契约 `POST /api/apps/{name}/{action}`，且要求
+配对凭据（`X-Pair-Client` / `X-Pair-Credential`，随机凭据首次配对登记、对端只存哈希）。
+配对、撤销、审计与 CSRF 规则见 [`HUB.md`](HUB.md) §3.4 与 D-240。
+M4 只允许已证明的 `open` 一个动作；不给目标应用新增动作端点。
 
 ## 4. 消费者现状（M3 的真实缺口）
 

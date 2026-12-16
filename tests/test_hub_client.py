@@ -112,20 +112,66 @@ async def test_non_loopback_target_is_refused_before_any_request(base_url):
     assert elapsed < 0.5, elapsed
 
 
+CRED = "pairing-credential-1234567890abcdef"
+
+
 async def test_dispatch_open_accepts_202_with_empty_body(fake_arbor):
+    fake_arbor.pairings["hertz"] = CRED
     client = ArboristClient(fake_arbor.base_url, timeout_s=2.0)
 
-    result = await client.dispatch("ametrine", "open")
+    result = await client.dispatch("ametrine", "open", credential=CRED)
 
     assert result.status == "ok"
     assert result.value == {}
     assert fake_arbor.requests[-1]["path"] == "/api/apps/ametrine/open"
+    assert fake_arbor.requests[-1]["x_pair_client"] == "hertz"
+    assert fake_arbor.requests[-1]["x_pair_credential_sent"] is True
 
 
 async def test_dispatch_unknown_app_maps_404(fake_arbor):
+    fake_arbor.pairings["hertz"] = CRED
     client = ArboristClient(fake_arbor.base_url, timeout_s=2.0)
 
-    result = await client.dispatch("nope", "open")
+    result = await client.dispatch("nope", "open", credential=CRED)
 
     assert result.status == "error"
     assert result.reason == "app_unknown"
+
+
+async def test_dispatch_with_missing_or_wrong_credential_is_401(fake_arbor):
+    """M4：没有配对凭据/凭据不对 → 401，映射为 pairing_invalid。"""
+    fake_arbor.pairings["hertz"] = CRED
+    client = ArboristClient(fake_arbor.base_url, timeout_s=2.0)
+
+    missing = await client.dispatch("ametrine", "open")
+    wrong = await client.dispatch("ametrine", "open", credential="wrong-credential-1234567890abc")
+
+    assert missing.status == "error" and missing.reason == "pairing_invalid"
+    assert wrong.status == "error" and wrong.reason == "pairing_invalid"
+
+
+async def test_pair_then_unpair_roundtrip_removes_target_credential(fake_arbor):
+    client = ArboristClient(fake_arbor.base_url, timeout_s=2.0)
+
+    paired = await client.pair(CRED)
+    assert paired.status == "ok"
+    assert fake_arbor.pairings["hertz"] == CRED
+    assert (await client.dispatch("ametrine", "open", credential=CRED)).status == "ok"
+
+    removed = await client.unpair(CRED)
+    assert removed.status == "ok"
+    assert "hertz" not in fake_arbor.pairings
+    # 旧凭据立刻失效
+    after = await client.dispatch("ametrine", "open", credential=CRED)
+    assert after.status == "error" and after.reason == "pairing_invalid"
+
+
+async def test_unpair_with_wrong_credential_is_rejected(fake_arbor):
+    fake_arbor.pairings["hertz"] = CRED
+    client = ArboristClient(fake_arbor.base_url, timeout_s=2.0)
+
+    result = await client.unpair("wrong-credential-1234567890abc")
+
+    assert result.status == "error"
+    assert result.reason == "pairing_invalid"
+    assert fake_arbor.pairings["hertz"] == CRED

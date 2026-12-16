@@ -1990,12 +1990,27 @@
       "arborist_partial": "部分成员状态无法解析。",
       "app_unknown": "Arborist 不认识这个成员。",
       "app_invalid_id": "成员 ID 非法。",
-      "action_not_allowed": "这个动作还没有被授权（写能力要等配对与审计一起交付）。"
+      "action_not_allowed": "这个动作还没有被授权（写能力要等配对与审计一起交付）。",
+      "pairing_missing": "尚未配对：写操作被拒绝",
+      "pairing_invalid": "配对凭据已失效（被对端拒绝）",
+      "capability_not_declared": "执行应用未声明所需能力",
+      "request_forbidden": "请求来源未通过校验"
     },
     "capability": {
       "health": "自报健康",
       "deep-link": "深链入口",
-      "ai-text": "文本生成"
+      "ai-text": "文本生成",
+      "actions": "动作端点"
+    },
+    "pairing": {
+      "title": "写操作配对",
+      "hint": "打开应用前需要与 Arborist 配对（随机凭据，仅本机；不写入 manifest）。",
+      "paired": "已配对",
+      "unpaired": "未配对",
+      "pair": "配对",
+      "unpair": "撤销配对",
+      "pairedToast": "已与 Arborist 配对",
+      "unpairedToast": "已撤销与 Arborist 的配对"
     }
   }
 }

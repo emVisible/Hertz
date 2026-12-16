@@ -49,6 +49,8 @@ PLATFORM_MODULES = [
     "backend.hub.contract",
     "backend.hub.client",
     "backend.hub.service",
+    "backend.hub.pairing",
+    "backend.hub.audit",
 ]
 
 _BOOTSTRAP = """

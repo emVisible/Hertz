@@ -1,9 +1,9 @@
 # HUB.md —— 平台 Hub 的边界与契约
 
-- 日期：2026-11-01 · 状态：M1 + M2 + M3 提供方已交付（M3 消费方未实装；M4–M6 未开始）
+- 日期：2026-11-01 · 状态：M1 + M2 + M3 提供方 + M4 已交付（M3 消费方未实装；M5–M6 未开始）
 - 本文权威于：**Hub 的职责边界、`/api/hub` 端点语义、不可达时的行为、M1 明确不做的事**
 - 上游：总体规格 [`specs/2026-11-01-hertz-platform-refactor.md`](specs/2026-11-01-hertz-platform-refactor.md)（本文不复制它的取舍，只链）
-- 为什么这么选：`decisions/D-236-hub-is-a-control-plane.md`、`decisions/D-239-ai-text-capability-and-consumer-reality.md`
+- 为什么这么选：`decisions/D-236-hub-is-a-control-plane.md`、`decisions/D-239-ai-text-capability-and-consumer-reality.md`、`decisions/D-240-hub-write-actions-pairing-and-audit.md`
 - 共享能力契约（`ai-text`）：[`CAPABILITIES.md`](CAPABILITIES.md)
 
 ## 1. 一句话
@@ -27,7 +27,7 @@
 | 显示 Arborist 已注册的成员、状态、入口 | 启动/停止成员进程（只有 `open` 这一个动作） |
 | 派发白名单动作并回报结果 | 复制 PID、日志、进程状态（唯一真相源是 Arborist） |
 | 把「读不到」如实报成 `unavailable` | 猜端口、自动重试、降级成空列表 |
-| 记住用户自己的授权元数据（M4） | 保存任何应用业务数据、建跨应用业务表 |
+| 配对记录、动作 allowlist 与审计摘要（M4） | 保存任何应用业务数据、建跨应用业务表 |
 
 依赖禁令（判据在 `tests/test_platform_boundaries.py`）：
 
@@ -38,11 +38,17 @@
 
 ## 3. 端点契约
 
-两个端点，都是**能力派发语义**：HTTP 层面永远 200，结果在 body 的 `status` 里。
+读端点（`GET /api/hub/apps`、`GET /api/hub/pairings`、`GET /api/hub/audit`）是**能力派发
+语义**：HTTP 200，结果在 body 的 `status` 里。写端点（动作派发与配对/撤销）另带 M4 的
+鉴权与 CSRF 例外，见 §3.4。
 
 ```
-GET  /api/hub/apps
-POST /api/hub/apps/{name}/{action}     # action 目前只允许 open
+GET    /api/hub/apps
+POST   /api/hub/apps/{name}/{action}     # action 目前只允许 open
+GET    /api/hub/pairings
+POST   /api/hub/pairings/{app}           # 目前只允许 arborist（执行器）
+DELETE /api/hub/pairings/{app}
+GET    /api/hub/audit?limit=50
 ```
 
 ```jsonc
@@ -88,7 +94,11 @@ POST /api/hub/apps/{name}/{action}     # action 目前只允许 open
 | `arborist_partial` | 有成员字段认不出，其余照常显示 |
 | `app_unknown` | Arborist 回 404 |
 | `app_invalid_id` | 成员 ID 不合 `^[a-z0-9][a-z0-9-]*$`（拼进 URL 前必须校验） |
-| `action_not_allowed` | 动作不在白名单，**一个请求都不发出去** |
+| `action_not_allowed` | 动作不在 allowlist，**一个请求都不发出去** |
+| `capability_not_declared` | 执行应用当前 manifest 没声明动作所需的 capability（零外呼） |
+| `pairing_missing` | 本地没有与执行应用的配对凭据（HTTP 401，零外呼） |
+| `pairing_invalid` | 对端拒绝我们出示的配对凭据（HTTP 401；被撤销/被换过） |
+| `request_forbidden` | 写端点缺 CSRF 自定义头或 Origin 不可信（HTTP 403） |
 
 ### 3.3 `[hertz]` 段与 SDK（M2）
 
@@ -120,6 +130,40 @@ capabilities = ["health", "deep-link"]
 SDK 的消费面只有三个，都通过一个垫片（`export * from '@arborist/sdk'` 的过渡形态）接通：
 `arborist/src/shared/sdk.ts`、`frontend/src/core/arboristSdk.ts`、
 `Axiforge:apps/web/src/shared/platform/arboristSdk.ts`。为什么不是包依赖见 D-237。
+
+### 3.4 写操作授权（M4）
+
+动作 allowlist 是三元组 `(executor app, capability, action)`，当前唯一允许：
+`("arborist", "actions", "open")`。`actions` 是 SDK 接受的能力 ID（v1），由 Arborist 在
+`arborist/app.toml` 声明；Hub 每次动作前读一次新鲜快照校验。被打开的成员 `name` 只是
+参数（校验 `^[a-z0-9][a-z0-9-]*$`），不要求它声明 `actions`。
+
+**分层拒绝语义（D-236 / D-240）**：
+
+| 情形 | HTTP | 形状 |
+|---|---|---|
+| 未声明动作（`start`/`stop`/`rm`） | 200 | `{status:"error", reason:"action_not_allowed"}`，零外呼 |
+| 执行应用未声明 capability | 200 | `{status:"error", reason:"capability_not_declared"}`，零外呼 |
+| 本地未配对（或撤销后） | 401 | `{"detail":"pairing_missing"}`，零外呼 |
+| 对端拒绝凭据 | 401 | `{"detail":"pairing_invalid"}`，动作只打一次不重试 |
+| 写端点缺 CSRF 头 / 外源 Origin | 403 | `{"detail":"request_forbidden"}` |
+| 上游不可达/超时/坏应答 | 200 | 沿用 M1 四态（`unavailable` / `error`） |
+
+**配对**：Hub 生成随机凭据（32 字节 urlsafe）→ `POST /api/pair` 给 Arborist 登记（只存 sha256）
+→ 本地存 `<data_dir>/platform/pairings.json`（目录 0700 / 文件 0600）。Arborist 存
+`~/.arborist/pairings.json`（0600）。凭据不进 repo/日志/manifest，任何 API 不回显。
+撤销 `DELETE /api/hub/pairings/arborist` 先让对端删哈希再删本地；对端不可达返回 503 并
+**保留本地记录**（不能在目标还认旧凭据时假装撤销成功）。Arborist 写动作要求
+`X-Pair-Client` / `X-Pair-Credential`；`X-Arbor: 1` 仍作 CSRF 防线保留；只读 `/api/apps`
+不受配对影响。Arborist 自己的门户用每启动注入 HTML 的同源内存令牌，不持有 Hub 凭据。
+
+**CSRF/来源防线**：所有写端点要求自定义头 `X-Hertz-Hub: 1`（跨源必须过预检，CORS 白名单
+只有 `http://localhost:{frontend_port}`，永不 `*`），且带 `Origin` 时须为本机前端来源
+（`null` 放行：Electron 打包态 `file://`）。这是 CSRF 防线，不是身份。
+
+**审计**：`<data_dir>/platform/audit.jsonl`（0600）每次动作尝试一行
+`{ts, source, target, action, status, reason?, executor?}`；不记录请求体/凭据/prompt/
+路径。`GET /api/hub/audit?limit=` 读回摘要（最多 200 条）。
 
 ## 4. 配置
 
@@ -155,6 +199,12 @@ SDK 的消费面只有三个，都通过一个垫片（`export * from '@arborist
 | 应用侧桥接不阻断启动、不重试、不影响核心创作 | `Axiforge:apps/web/src/shared/platform/arboristBridge.test.ts` |
 | Hertz 声明 `health` / `ai-text` 且端点真实存在 | `tests/test_platform_boundaries.py::test_hertz_own_manifest_capabilities_all_have_real_endpoints` |
 | `ai-text` 五类故障结果不混、错误脱敏、超时强制 | `tests/test_ai_text_capability.py`（16 条）+ SDK `arborist/sdk/tests/ai-text-contract.test.ts`（17 条） |
+| 未配对 / 错凭据 / 未声明 capability / 未声明动作四类均被拒绝 | `tests/test_hub_authorization.py`（16 条） |
+| 撤销后旧凭据立即失效且只读不受影响 | `tests/test_hub_authorization.py::test_revocation_invalidates_old_credential_immediately` + `arborist/tests/httpapi.test.ts` |
+| 写端点 CSRF 头/Origin 与跨源预检 | `tests/test_hub_authorization.py` 的 csrf / preflight 用例 + `arborist/tests/httpapi.test.ts` |
+| 每次写动作有审计摘要且不含凭据/正文 | `tests/test_hub_authorization.py::test_audit_log_is_summary_only_and_restricted` |
+| 配对凭据文件 0600、只存哈希/不回显 | `tests/test_hub_authorization.py` + `arborist/tests/pairing.test.ts`（5 条） |
+| 目标不可达不重试 | `tests/test_hub_authorization.py::test_target_down_reports_unavailable_and_does_not_retry` |
 
 ## 6. Arborist 源码归属与门禁
 
@@ -186,8 +236,12 @@ SDK 自己也有 `pnpm typecheck / test`（装好依赖后可用）。
   M3 的消费方验收不适用、未实现（D-239）。`notify` / `files` 仍是预留词。
 - **Hub 不代应用执行能力**：`/api/hub` 只有 `open` 这一个派发动作；能力调用走提供方
   自己的公开端点（例如 `POST /api/capabilities/ai-text`），不经过 Hub 代理。
-  M4 才交付跨应用动作的配对、allowlist 与审计。
-- **没有配对与鉴权**：动作只有 `open`，且只靠 Arborist 既有的 `X-Arbor` 与本进程白名单。
+  M4 已为 `open` 加上配对、allowlist、审计与撤销（§3.4）。
+- **没有目标应用自己的动作端点**：M4 的动作者是 Arborist 的既有受控动作（spec §5.3.6）；
+  没有给任何应用增加 action 契约或新动作（`start`/`stop` 仍未入 Hub allowlist）。
+  应用自己的动作要等 M6 的真实工作流验证后再按目标应用契约接入。
+- **配对初始化没有交互式确认 UI**：`POST /api/pair` 只靠回环 + `X-Arbor` + 同 client 冲突保护；
+  同用户下的本地进程仍可抢先配对。这挡跨源浏览器与错凭据调用方，不是同用户恶意进程隔离。
 - **SDK 不是包依赖**：三个消费者各有一个垫片文件用相对路径接源码（D-237）。等能正常
   `pnpm install` 或有了私有 registry，改三行即可。
 - **没有中央事件总线、统一账号、跨应用搜索**：第一期明确不做（spec §7）。
@@ -199,6 +253,7 @@ SDK 自己也有 `pnpm typecheck / test`（装好依赖后可用）。
 - 为什么这么取舍：[`decisions/D-236-hub-is-a-control-plane.md`](decisions/D-236-hub-is-a-control-plane.md)
 - SDK 的边界与消费方式：[`decisions/D-237-sdk-boundary-and-source-consumption.md`](decisions/D-237-sdk-boundary-and-source-consumption.md)
 - `ai-text` 能力落点与 Axiforge 偏差：[`decisions/D-239-ai-text-capability-and-consumer-reality.md`](decisions/D-239-ai-text-capability-and-consumer-reality.md)
+- M4 写操作配对/allowlist/审计：[`decisions/D-240-hub-write-actions-pairing-and-audit.md`](decisions/D-240-hub-write-actions-pairing-and-audit.md)
 - 共享能力契约：[`CAPABILITIES.md`](CAPABILITIES.md)
 - manifest 规范：[`../arborist/docs/app-toml.md`](../arborist/docs/app-toml.md)
 - 成员状态契约：[`../arborist/docs/arbor-status.md`](../arborist/docs/arbor-status.md)

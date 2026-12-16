@@ -1990,12 +1990,27 @@
       "arborist_partial": "Some member states could not be parsed.",
       "app_unknown": "Arborist does not know this member.",
       "app_invalid_id": "Invalid member id.",
-      "action_not_allowed": "This action is not authorized yet (write capabilities ship with pairing and audit)."
+      "action_not_allowed": "This action is not authorized yet (write capabilities ship with pairing and audit).",
+      "pairing_missing": "Not paired: write action refused",
+      "pairing_invalid": "Pairing credential was rejected by the target app",
+      "capability_not_declared": "The app does not declare the required capability",
+      "request_forbidden": "Request blocked by CSRF/origin check"
     },
     "capability": {
       "health": "Health",
       "deep-link": "Deep link",
-      "ai-text": "Text generation"
+      "ai-text": "Text generation",
+      "actions": "Actions"
+    },
+    "pairing": {
+      "title": "Write pairing",
+      "hint": "Opening an app needs a pairing with Arborist (random credential, local only; never in the manifest).",
+      "paired": "Paired",
+      "unpaired": "Not paired",
+      "pair": "Pair",
+      "unpair": "Unpair",
+      "pairedToast": "Paired with Arborist",
+      "unpairedToast": "Unpaired from Arborist"
     }
   }
 }

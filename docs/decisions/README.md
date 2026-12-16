@@ -16,6 +16,7 @@
 | [D-237](D-237-sdk-boundary-and-source-consumption.md) | SDK **只放契约**（零依赖、不含 fetch）；三消费者各一个垫片；`[hertz]` 在**注册表**校验 | `arborist/sdk/tests/*` + `arborist/tests/contract-fixture.test.ts` + Axiforge `arboristBridge.test.ts` | 2026-11-01 |
 | [D-238](D-238-ai-layer-content-ports.md) | **AI 适配器不 import 内容业务**：洞察后缀/标题清洗/kokoro 三个端口由组合根注入；未注入=中性 | `tests/test_ai_layer_boundaries.py`（AST + import 阻断）+ `tests/test_ai_router.py` | 2026-12-16 |
 | [D-239](D-239-ai-text-capability-and-consumer-reality.md) | `ai-text` 能力由**提供方应用**开公开端点、Hub 不代理；五类故障各自 reason；Axiforge 支线因 ADR-031 不适用（M3 部分交付） | `tests/test_ai_text_capability.py` + SDK `ai-text-contract.test.ts` + 共享夹具 | 2026-12-16 |
+| [D-240](D-240-hub-write-actions-pairing-and-audit.md) | M4：写动作 allowlist `(arborist, actions, open)`、配对凭据（对端只存哈希）、审计摘要、撤销、CSRF/Origin 防线 | `tests/test_hub_authorization.py` + `tests/test_hub_client.py` + Arborist `pairing/httpapi` tests + HubPage | 2026-12-16 |
 | ~~D-001…D-230~~ | [`../archive/DECISIONS.md`](../archive/DECISIONS.md) | — | 2026-10-17 前 |
 
 ## 编号规则
@@ -111,6 +112,15 @@
 | D-239 | SDK `CAPABILITIES` 删掉 `ai-text`（退回预留） | 2 red |
 | D-239 | SDK 把 `unavailable` 吞成 `error` | 2 red |
 | D-239 | 401/403 退回通用 RuntimeError | 1 red |
+| D-240 | `service.py` 删掉未配对拒绝 | 2 red |
+| D-240 | `service.py` 删掉 capability allowlist 检查 | 1 red |
+| D-240 | 把 `start`/`stop` 加进动作 allowlist | 4 red |
+| D-240 | 撤销只删本地、不通知对端 | 1 red |
+| D-240 | 删掉写端点 CSRF 自定义头校验 | 3 red |
+| D-240 | 停写审计 | 5 red |
+| D-240 | 配对列表回显凭据 | 2 red |
+| D-240 | Arborist `pairing.ts` 跳过凭据校验 | 4 red（Arborist） |
+| D-240 | SDK `CAPABILITIES` 删掉 `actions` | 1 red（SDK） |
 
 > compose 的判据曾写错过一版：量的是成片**视频流**长度，而缺陷撑长的是**音频**，
 > 于是变异打不红。改成量两条流**之差**才咬住——判据测错了东西等于没有判据。

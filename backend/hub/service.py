@@ -15,18 +15,24 @@ from __future__ import annotations
 import re
 from pathlib import PurePosixPath
 
+from backend.hub.audit import AuditLog
 from backend.hub.client import ArboristClient
 from backend.hub.contract import (
+    ACTION_ALLOWLIST,
     APP_TYPES,
     CONTRACT_VERSION,
-    HUB_ACTIONS,
     LIGHT_STATES,
     R_ACTION_NOT_ALLOWED,
     R_APP_INVALID_ID,
     R_ARBORIST_MALFORMED,
     R_ARBORIST_PARTIAL,
+    R_CAPABILITY_NOT_DECLARED,
+    R_PAIRING_INVALID,
+    R_PAIRING_MISSING,
     CapabilityResult,
+    HubAuthError,
 )
+from backend.hub.pairing import PairingStore
 
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _HTTP_RE = re.compile(r"^https?://", re.IGNORECASE)
@@ -111,12 +117,41 @@ def _map_errors(raw_errors: list) -> list[dict]:
     return out
 
 
+def _executor_capabilities(raw_apps: object, executor: str) -> list[str] | None:
+    """从 Arborist 的原始 apps 数组里读执行应用声明的能力。
+
+    ``None`` = 列表里没有这个成员；``[]`` = 有但没声明能力。两者都过不了 allowlist。
+    """
+    if not isinstance(raw_apps, list):
+        return None
+    for item in raw_apps:
+        if not isinstance(item, dict) or item.get("name") != executor:
+            continue
+        hertz = item.get("hertz")
+        if not isinstance(hertz, dict):
+            return []
+        caps = hertz.get("capabilities")
+        if not isinstance(caps, list):
+            return []
+        return [c for c in caps if isinstance(c, str)]
+    return None
+
+
 class HubService:
     """Hub 的全部业务判断都在这里，路由只做参数校验与转手。"""
 
-    def __init__(self, client: ArboristClient, self_app: str = "hertz") -> None:
+    def __init__(
+        self,
+        client: ArboristClient,
+        self_app: str = "hertz",
+        *,
+        pairing: PairingStore,
+        audit: AuditLog,
+    ) -> None:
         self._client = client
         self._self_app = self_app
+        self._pairing = pairing
+        self._audit = audit
 
     @property
     def base_url(self) -> str:
@@ -154,15 +189,129 @@ class HubService:
             )
         return CapabilityResult.ok(value)
 
+    def _audit_action(
+        self,
+        *,
+        target: str,
+        action: str,
+        status: str,
+        reason: str | None = None,
+        executor: str | None = None,
+    ) -> None:
+        self._audit.record(
+            source=self._self_app,
+            target=target,
+            action=action,
+            status=status,
+            reason=reason,
+            executor=executor,
+        )
+
     async def dispatch(self, name: str, action: str) -> CapabilityResult:
-        if action not in HUB_ACTIONS:
+        """派发一个白名单动作（M4：配对 + capability allowlist + 审计）。
+
+        拒绝顺序是刻意的：
+        1. 动作不在 allowlist → 200+body ``action_not_allowed``（M1 既有语义，零外呼）；
+        2. 成员 ID 不合法 → 200+body ``app_invalid_id``（零外呼）；
+        3. 本地没有配对凭据 → HTTP 401 ``pairing_missing``（鉴权层，零外呼）；
+        4. 执行应用没声明所需 capability → 200+body ``capability_not_declared``（零外呼）；
+        5. 带凭据外呼；对端 401 → HTTP 401 ``pairing_invalid``（鉴权层）。
+        """
+        spec = ACTION_ALLOWLIST.get(action)
+        if spec is None:
+            self._audit_action(
+                target=name,
+                action=action,
+                status="error",
+                reason=R_ACTION_NOT_ALLOWED,
+            )
             return CapabilityResult.error(
                 R_ACTION_NOT_ALLOWED, f"未声明的动作：{_clip(action, 40)}"
             )
         if not _NAME_RE.match(name or ""):
             # 名字会被拼进 URL 路径——不校验就等于把路径穿越的入口开在自己这边。
+            self._audit_action(
+                target=name,
+                action=action,
+                status="error",
+                reason=R_APP_INVALID_ID,
+                executor=spec.executor,
+            )
             return CapabilityResult.error(R_APP_INVALID_ID, "成员 ID 非法")
-        result = await self._client.dispatch(name, action)
-        if result.status != "ok":
-            return result
-        return CapabilityResult.ok({"app": name, "action": action})
+
+        credential = self._pairing.credential_for(spec.executor)
+        if not credential:
+            self._audit_action(
+                target=name,
+                action=action,
+                status="denied",
+                reason=R_PAIRING_MISSING,
+                executor=spec.executor,
+            )
+            raise HubAuthError(401, R_PAIRING_MISSING)
+
+        # capability allowlist 读的是**执行应用当前的 manifest 声明**（每次动作前重读
+        # 一次快照，不缓存一份会腐烂的副本）。读不到快照就如实报不可用，不猜「大概有」。
+        raw = await self._client.fetch_apps()
+        if raw.status != "ok" or raw.value is None:
+            self._audit_action(
+                target=name,
+                action=action,
+                status=raw.status,
+                reason=raw.reason,
+                executor=spec.executor,
+            )
+            return raw
+        raw_apps = raw.value.get("apps")
+        if not isinstance(raw_apps, list):
+            self._audit_action(
+                target=name,
+                action=action,
+                status="error",
+                reason=R_ARBORIST_MALFORMED,
+                executor=spec.executor,
+            )
+            return CapabilityResult.error(R_ARBORIST_MALFORMED, "apps 不是数组")
+
+        capabilities = _executor_capabilities(raw_apps, spec.executor) or []
+        if spec.capability not in capabilities:
+            self._audit_action(
+                target=name,
+                action=action,
+                status="error",
+                reason=R_CAPABILITY_NOT_DECLARED,
+                executor=spec.executor,
+            )
+            return CapabilityResult.error(
+                R_CAPABILITY_NOT_DECLARED,
+                f"{spec.executor} 未声明能力 {spec.capability}",
+            )
+
+        result = await self._client.dispatch(
+            name, action, credential=credential, client_name=self._self_app
+        )
+        if result.status == "ok":
+            self._audit_action(
+                target=name,
+                action=action,
+                status="ok",
+                executor=spec.executor,
+            )
+            return CapabilityResult.ok({"app": name, "action": action})
+        if result.reason == R_PAIRING_INVALID:
+            self._audit_action(
+                target=name,
+                action=action,
+                status="denied",
+                reason=R_PAIRING_INVALID,
+                executor=spec.executor,
+            )
+            raise HubAuthError(401, R_PAIRING_INVALID)
+        self._audit_action(
+            target=name,
+            action=action,
+            status=result.status,
+            reason=result.reason,
+            executor=spec.executor,
+        )
+        return result

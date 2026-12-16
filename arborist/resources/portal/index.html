@@ -115,6 +115,8 @@
     </div>
 
     <script>
+      // 同源门户令牌：由 Arborist 每次启动生成并注入，不落盘、不跨源可读
+      const PORTAL_TOKEN = '__ARBOR_PORTAL_TOKEN__'
       const stateLabel = {
         stopped: '已停止', starting: '启动中', running: '运行中',
         stopping: '停止中', error: '错误', blocked: '受阻', degraded: '降级'
@@ -194,7 +196,11 @@
         try {
           await fetch('/api/apps/' + card.dataset.name + '/open', {
             method: 'POST',
-            headers: { 'x-arbor': '1' }
+            headers: {
+              'x-arbor': '1',
+              'x-pair-client': 'portal',
+              'x-pair-credential': PORTAL_TOKEN
+            }
           })
         } catch { /* 下轮刷新可见 */ }
       })

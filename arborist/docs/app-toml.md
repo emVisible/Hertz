@@ -36,11 +36,11 @@
 |---|---|---|---|
 | `contract` | 整数 | ✅ | 契约版本，从 1 开始，只增不改。**低于平台当前版本仍可读**（增量变更不逼成员升级）；高于则拒绝——读不懂的未来字段不该被假装能用 |
 | `entry` | string | 条件 | 应用内绝对路径（`/studio/projects`）。声明 `deep-link` 时必填：没有入口的深链无处可去 |
-| `capabilities` | string[] | — | 已实现且通过一致性测试的能力。**只能取已接受的取值**：`health` / `deep-link` / `ai-text` |
+| `capabilities` | string[] | — | 已实现且通过一致性测试的能力。**只能取已接受的取值**：`health` / `deep-link` / `ai-text` / `actions` |
 
 三条判定规则，都是踩过教训后的形状：
 
-- **只声明做得到的事**。声明平台没接受的能力（含还没做的 `notify` / `files`）会被拒，且错误里点名 `app=` 与 `capability=`——界面告诉用户「这项能力在」而它没实现，比不声明坏得多。`ai-text` 自 M3 起被接受：它表示**提供**共享文本生成能力（`POST /api/capabilities/ai-text`），不是想调用它。
+- **只声明做得到的事**。声明平台没接受的能力（含还没做的 `notify` / `files`）会被拒，且错误里点名 `app=` 与 `capability=`——界面告诉用户「这项能力在」而它没实现，比不声明坏得多。`ai-text` 自 M3 起被接受：它表示**提供**共享文本生成能力（`POST /api/capabilities/ai-text`），不是想调用它。`actions` 自 M4 起被接受：它表示**提供**受控动作端点（执行器，如 Arborist 的 `POST /api/apps/{name}/{action}`），Hub 的 action allowlist 会校验它；它不要求应用常驻 HTTP 端口，多数成员不需要声明。
 - **未注册 ≠ 报错**。没有 `[hertz]` 段的成员照常启动、照常探测，只是拿不到平台增强。
 - **别在段里塞业务配置**。它是契约，不是成员的私有配置区；业务参数放成员自己的配置文件。
 

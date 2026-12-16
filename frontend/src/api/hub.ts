@@ -42,11 +42,41 @@ export interface HubSnapshot {
 /** 与 spec §4.3 同形的能力结果——直接用 SDK 的判别联合，不在这里重写一遍。 */
 export type HubResult<T> = CapabilityResult<T>
 
+export interface HubPairing {
+  app: string
+  paired: boolean
+  paired_at: string | null
+}
+
+export interface HubPairings {
+  items: HubPairing[]
+}
+
+/**
+ * M4 写端点的 CSRF 防线：自定义头让跨源请求必须过 CORS 预检，而本服务只对本机前端
+ * 放行（永不 `*`）。它不是身份——身份由配对凭据承担（后端持有，前端碰不到）。
+ */
+export const HUB_WRITE_HEADERS = { 'X-Hertz-Hub': '1' }
+
 export const hubApi = {
   apps: () => api.get<HubResult<HubSnapshot>>('/api/hub/apps'),
-  /** 当前唯一允许派发的动作（写能力要等 M4 的配对与审计）。 */
+  pairings: () => api.get<HubResult<HubPairings>>('/api/hub/pairings'),
+  pair: (app: string) =>
+    api.post<HubResult<{ app: string; paired: boolean }>>(
+      `/api/hub/pairings/${encodeURIComponent(app)}`,
+      undefined,
+      HUB_WRITE_HEADERS,
+    ),
+  unpair: (app: string) =>
+    api.delete<HubResult<{ app: string; paired: boolean }>>(
+      `/api/hub/pairings/${encodeURIComponent(app)}`,
+      HUB_WRITE_HEADERS,
+    ),
+  /** 当前唯一允许派发的动作（M4：需先与执行应用配对）。 */
   open: (name: string) =>
     api.post<HubResult<{ app: string; action: string }>>(
       `/api/hub/apps/${encodeURIComponent(name)}/open`,
+      undefined,
+      HUB_WRITE_HEADERS,
     ),
 }

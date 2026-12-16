@@ -13,6 +13,33 @@
 
 （暂无）
 
+## [0.42.0] - 2026-12-16
+
+**M4（D-240）：Hub 写操作授权——配对凭据 + `(arborist, actions, open)` allowlist + 审计摘要 + 撤销 + CSRF 防线。**
+
+- Hub ↔ Arborist 首次配对：Hub 生成随机凭据（32 字节 urlsafe）→ Arborist `/api/pair` 只存
+  sha256 哈希（`~/.arborist/pairings.json` 0600）；Hub 存明文于
+  `<data_dir>/platform/pairings.json`（目录 0700 / 文件 0600）；API 永不回显凭据
+- 动作 allowlist 三元组 `(executor app, capability, action)`，当前唯一项
+  `(arborist, actions, open)`；SDK 接受 `actions` 能力 v1，Arborist 自身 manifest 声明它；
+  Hub 每次动作前读新鲜快照校验声明（未声明 `capability_not_declared` 零外呼）
+- 鉴权分层语义：本地未配对 → HTTP 401 `pairing_missing`（零外呼）；对端拒绝凭据 → HTTP 401
+  `pairing_invalid`（动作只打一次）；写端点缺 `X-Hertz-Hub: 1` 或外源 Origin → HTTP 403
+  `request_forbidden`；未声明动作/能力仍 200+body（契约范围问题）
+- 撤销 `DELETE /api/hub/pairings/arborist` 先让对端删哈希再删本地；对端不可达保留本地并回 503
+- 审计：`<data_dir>/platform/audit.jsonl`（0600）每次动作尝试一行
+  `{ts, source, target, action, status, reason?, executor?}`，不含请求体/凭据/路径；
+  `GET /api/hub/audit?limit=` 读回摘要
+- Arborist 写动作要求 `X-Pair-Client` / `X-Pair-Credential`（`X-Arbor: 1` 仍作 CSRF 防线）；
+  自身门户用每启动注入 HTML 的内存同源令牌，不持有 Hub 凭据；只读 `/api/apps` 不受影响
+- 前端：Hub 页新增配对状态条（配对/撤销）、`hubApi` 写操作统一带 CSRF 头、
+  401/403 错误按 reason 码提示（配对内容见 `docs/HUB.md` §3.4）
+- 新增判据：backend +19（`test_hub_authorization.py` 16 + `test_hub_client.py` 3）、
+  Arborist +9（`pairing.test.ts` 5 + `httpapi.test.ts` 3 + 契约 1）、SDK +1、前端 +4；
+  成对变异 9 组全红（D-240）
+- **范围**：只授权已证明的 `open`（者 Arborist 既有受控动作），不给目标应用新增动作端点；
+  配对初始化无交互确认 UI（回环 + `X-Arbor` + 冲突保护）
+
 ## [0.41.0] - 2026-12-16
 
 **M3 部分交付（D-239）：第一个共享能力 `ai-text` v1（提供方 + 契约 + SDK 解析器）；

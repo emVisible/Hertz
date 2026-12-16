@@ -16,7 +16,7 @@ electron/    壳（开发态连 :8787；打包态拉起冻结后端 electron/bac
 arborist/    Arborist Lifecycle 源码：**独立 pnpm 项目、独立发布、独立门禁**（不在根 workspace）
 arborist/sdk/      平台契约最小 SDK（@arborist/sdk，零运行时依赖）；它的判据并进 arborist 的 vitest
 fixtures/    跨语言契约夹具（pytest 与 arborist 的 vitest 同时读，改形状两边都红）
-tests/       pytest（928）；packages 与 frontend 各有自己的 vitest
+tests/       pytest（947）；packages 与 frontend 各有自己的 vitest
 data/        用户数据（2.4GB，**别删、别提交**）
 ```
 
@@ -46,7 +46,7 @@ pnpm --filter hertz-frontend test                      # 前端
 
 ```bash
 cd arborist && pnpm typecheck && pnpm test && pnpm build    # 首次先 --ignore-workspace 装依赖，见坑 14
-# pnpm test 同时跑 Lifecycle（tests/）与 SDK（sdk/tests/），合计 88 条
+# pnpm test 同时跑 Lifecycle（tests/）与 SDK（sdk/tests/），合计 98 条
 ```
 
 SDK 的消费方式是**三个垫片文件**（`arborist/src/shared/sdk.ts`、`frontend/src/core/arboristSdk.ts`、
@@ -71,6 +71,7 @@ Axiforge 的 `apps/web/src/shared/platform/arboristSdk.ts`），不是包依赖�
 | 10 | **平台 Hub 不许反向依赖内容业务**：`backend/hub/**` 不 import pipeline/monoline/采集/发布/领域模型/调度，也不 import `sqlalchemy`/`alembic`；业务模块不得 import `backend.hub` | `tests/test_platform_boundaries.py`（子解释器里装 import 阻断器再 import，带「阻断器真的拦得住」的对照组） |
 | 11 | **Hertz 通用 AI 适配器不许 import 内容业务**（M3 前置，D-238）：`backend/ai/**` 不 import `backend.pipeline` / `backend.monoline`（含函数内 lazy import）；内容增强经 `backend/ai/ports.py` 三个端口在组合根注入 | `tests/test_ai_layer_boundaries.py`（AST 扫全 import + 阻断器子解释器 + 组合根接线判据） |
 | 12 | **共享能力由提供方应用开公开契约，Hub 不代理执行**（M3，D-239）：`ai-text` 只传 messages→text（不带内容提示/人设/成本字段）；五类故障各有独立 `(status, reason)`；错误 detail 脱敏，密钥不进响应/日志/manifest/Hub 快照 | `tests/test_ai_text_capability.py`（16 条）+ `arborist/sdk/tests/ai-text-contract.test.ts` + `tests/test_hub_service.py` |
+| 13 | **Hub 写操作必须过配对 + allowlist + 审计 + CSRF**（M4，D-240）：动作 allowlist 是 `(executor, capability, action)`，当前只有 `(arborist, actions, open)`；未配对/错凭据 HTTP 401、未声明能力/动作零外呼；写端点必须带 `X-Hertz-Hub: 1` 且 Origin 可信；配对凭据 0600、对端只存哈希、不进日志/响应/manifest；审计只记摘要不记正文 | `tests/test_hub_authorization.py`（16 条）+ `tests/test_hub_client.py` + `arborist/tests/pairing.test.ts` / `httpapi.test.ts` + `HubPage.test.tsx` |
 
 ## 3. 已经踩过的坑（每条都有判据了，别踩回去）
 

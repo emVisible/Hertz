@@ -28,12 +28,25 @@ vi.mock('react-i18next', async (importOriginal) => {
   }
 })
 
-const calls: { open: string[][] } = { open: [] }
+const calls: { open: string[][]; pair: string[][] } = { open: [], pair: [] }
 let appsResult: unknown = { status: 'ok', value: {} }
+let pairingsResult: unknown = {
+  status: 'ok',
+  value: { items: [{ app: 'arborist', paired: false, paired_at: null }] },
+}
 
 vi.mock('../../api/hub', () => ({
   hubApi: {
     apps: () => Promise.resolve(appsResult),
+    pairings: () => Promise.resolve(pairingsResult),
+    pair: (app: string) => {
+      calls.pair.push(['pair', app])
+      return Promise.resolve({ status: 'ok', value: { app, paired: true } })
+    },
+    unpair: (app: string) => {
+      calls.pair.push(['unpair', app])
+      return Promise.resolve({ status: 'ok', value: { app, paired: false } })
+    },
     open: (name: string) => {
       calls.open.push([name])
       return Promise.resolve({ status: 'ok', value: { app: name, action: 'open' } })
@@ -94,8 +107,13 @@ const wrapper = ({ children }: { children: ReactNode }) => {
 
 beforeEach(() => {
   calls.open.length = 0
+  calls.pair.length = 0
   useToastStore.setState({ toasts: [] })
   appsResult = { status: 'ok', value: snapshot }
+  pairingsResult = {
+    status: 'ok',
+    value: { items: [{ app: 'arborist', paired: false, paired_at: null }] },
+  }
 })
 
 describe('平台 Hub 的三态', () => {
@@ -213,6 +231,73 @@ describe('打开失败要看得见', () => {
       const toasts = useToastStore.getState().toasts
       expect(toasts).toHaveLength(1)
       expect(toasts[0].message).toBe('app_unknown')
+      expect(toasts[0].tone).toBe('error')
+    })
+    spy.mockRestore()
+  })
+})
+
+
+describe('M4 写操作配对', () => {
+  it('未配对时显示配对条；点配对把 arborist 发给后端', async () => {
+    render(<HubPage />, { wrapper })
+
+    expect(await screen.findByTestId('hub-pairing')).toBeInTheDocument()
+    expect(screen.getByTestId('hub-pair')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('hub-pair'))
+
+    await waitFor(() => expect(calls.pair).toEqual([['pair', 'arborist']]))
+    await waitFor(() => {
+      const toasts = useToastStore.getState().toasts
+      expect(toasts[0].message).toBe('hub.pairing.pairedToast')
+      expect(toasts[0].tone).toBe('success')
+    })
+  })
+
+  it('已配对时显示撤销按钮，点撤销发 unpair', async () => {
+    pairingsResult = {
+      status: 'ok',
+      value: { items: [{ app: 'arborist', paired: true, paired_at: '2026-12-16T03:00:00Z' }] },
+    }
+    render(<HubPage />, { wrapper })
+
+    expect(await screen.findByTestId('hub-unpair')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('hub-unpair'))
+
+    await waitFor(() => expect(calls.pair).toEqual([['unpair', 'arborist']]))
+  })
+
+  it('配对接口失败按 reason 码提示，不吞掉', async () => {
+    pairingsResult = {
+      status: 'ok',
+      value: { items: [{ app: 'arborist', paired: false, paired_at: null }] },
+    }
+    const spy = vi
+      .spyOn(hubApi, 'pair')
+      .mockRejectedValue(new Error('request_forbidden'))
+    render(<HubPage />, { wrapper })
+
+    fireEvent.click(await screen.findByTestId('hub-pair'))
+
+    await waitFor(() => {
+      const toasts = useToastStore.getState().toasts
+      expect(toasts[0].message).toBe('request_forbidden')
+      expect(toasts[0].tone).toBe('error')
+    })
+    spy.mockRestore()
+  })
+
+  it('打开被 401 拒绝时显示 pairing_missing 原因码', async () => {
+    const spy = vi
+      .spyOn(hubApi, 'open')
+      .mockRejectedValue(new Error('pairing_missing'))
+    render(<HubPage />, { wrapper })
+
+    fireEvent.click(await screen.findByTestId('hub-open-ametrine'))
+
+    await waitFor(() => {
+      const toasts = useToastStore.getState().toasts
+      expect(toasts[0].message).toBe('pairing_missing')
       expect(toasts[0].tone).toBe('error')
     })
     spy.mockRestore()

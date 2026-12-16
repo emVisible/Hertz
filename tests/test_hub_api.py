@@ -12,20 +12,36 @@
 
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from hub_fakes import closed_port_url
 
+from backend.hub.pairing import PairingStore
 from backend.routers import hub as hub_router
 
+#: M4 写端点的 CSRF 防线要求（前端 api 层会自动带；测试显式带）。
+CSRF = {"X-Hertz-Hub": "1"}
 
-def _configure(monkeypatch, base_url: str, *, enabled: bool = True, timeout_ms: int = 2000):
+
+def _configure(
+    monkeypatch,
+    base_url: str,
+    *,
+    enabled: bool = True,
+    timeout_ms: int = 2000,
+    data_dir: Path | str | None = None,
+    frontend_port: int = 3000,
+):
     """只替换 route 模块看到的 settings 视图。
 
     直接改 `backend.config.settings` 会落到 `_EffectiveSettings` 代理上，
     那是有写入行为的用户配置面——测试绝不该为了打桩去碰它。
     """
+    if data_dir is None:
+        data_dir = tempfile.mkdtemp(prefix="hertz-hub-test-")
     monkeypatch.setattr(
         hub_router,
         "settings",
@@ -34,6 +50,8 @@ def _configure(monkeypatch, base_url: str, *, enabled: bool = True, timeout_ms: 
             hub_arborist_url=base_url,
             hub_timeout_ms=timeout_ms,
             hub_self_app="hertz",
+            data_dir=str(data_dir),
+            frontend_port=frontend_port,
         ),
     )
 
@@ -78,23 +96,26 @@ async def test_disabled_hub_makes_no_outbound_request(client, fake_arbor, monkey
     assert fake_arbor.hits == 0
 
 
-async def test_open_dispatches_to_arborist(client, fake_arbor, monkeypatch):
-    _configure(monkeypatch, fake_arbor.base_url)
+async def test_open_dispatches_to_arborist(client, fake_arbor, monkeypatch, tmp_path):
+    _configure(monkeypatch, fake_arbor.base_url, data_dir=tmp_path)
 
-    resp = await client.post("/api/hub/apps/ametrine/open")
+    paired = await client.post("/api/hub/pairings/arborist", headers=CSRF)
+    assert paired.status_code == 200
+    resp = await client.post("/api/hub/apps/ametrine/open", headers=CSRF)
 
     assert resp.json() == {"status": "ok", "value": {"app": "ametrine", "action": "open"}}
-    assert fake_arbor.requests[-1] == {
-        "method": "POST",
-        "path": "/api/apps/ametrine/open",
-        "x_arbor": "1",
-    }
+    assert fake_arbor.requests[-1]["method"] == "POST"
+    assert fake_arbor.requests[-1]["path"] == "/api/apps/ametrine/open"
+    assert fake_arbor.requests[-1]["x_arbor"] == "1"
+    assert fake_arbor.requests[-1]["x_pair_client"] == "hertz"
+    assert fake_arbor.requests[-1]["x_pair_credential_sent"] is True
 
 
-async def test_unknown_member_is_reported_as_such(client, fake_arbor, monkeypatch):
-    _configure(monkeypatch, fake_arbor.base_url)
+async def test_unknown_member_is_reported_as_such(client, fake_arbor, monkeypatch, tmp_path):
+    _configure(monkeypatch, fake_arbor.base_url, data_dir=tmp_path)
+    await client.post("/api/hub/pairings/arborist", headers=CSRF)
 
-    resp = await client.post("/api/hub/apps/nope/open")
+    resp = await client.post("/api/hub/apps/nope/open", headers=CSRF)
 
     assert resp.json()["status"] == "error"
     assert resp.json()["reason"] == "app_unknown"
@@ -102,22 +123,26 @@ async def test_unknown_member_is_reported_as_such(client, fake_arbor, monkeypatc
 
 @pytest.mark.parametrize("action", ["start", "stop", "rm"])
 async def test_undeclared_action_never_leaves_the_process(
-    client, fake_arbor, monkeypatch, action
+    client, fake_arbor, monkeypatch, tmp_path, action
 ):
-    """写能力要等 M4 的配对与审计（spec §5.3.6）。现在连请求都不许发。"""
-    _configure(monkeypatch, fake_arbor.base_url)
+    """M4 仍只开 `open`；未进 allowlist 的动作在发请求前就拒绝。"""
+    _configure(monkeypatch, fake_arbor.base_url, data_dir=tmp_path)
 
-    resp = await client.post(f"/api/hub/apps/ametrine/{action}")
+    resp = await client.post(f"/api/hub/apps/ametrine/{action}", headers=CSRF)
 
     assert resp.json()["status"] == "error"
     assert resp.json()["reason"] == "action_not_allowed"
     assert fake_arbor.hits == 0
 
 
-async def test_open_reports_unavailable_when_arborist_is_down(client, monkeypatch):
-    _configure(monkeypatch, closed_port_url())
+async def test_open_reports_unavailable_when_arborist_is_down(client, monkeypatch, tmp_path):
+    _configure(monkeypatch, closed_port_url(), data_dir=tmp_path)
+    # 已配对（本地凭据存在）但 Arborist 没开 → 200 unavailable，不是 5xx 也不是 401。
+    PairingStore(tmp_path / "platform" / "pairings.json").save(
+        "arborist", "pairing-credential-1234567890abcdef"
+    )
 
-    resp = await client.post("/api/hub/apps/ametrine/open")
+    resp = await client.post("/api/hub/apps/ametrine/open", headers=CSRF)
 
     assert resp.status_code == 200
     assert resp.json()["status"] == "unavailable"
