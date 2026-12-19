@@ -5,12 +5,13 @@
 
 ## 版本
 
-- 当前版本：**0.42.0** · tag **未打**（0.38.0 = M1、0.39.0 = M2、0.40.0 = M3 前置 + Hertz 健康契约、
-  0.41.0 = M3 提供方 `ai-text`、0.42.0 = M4 写操作授权；均已合入 `main` 并推送）。
+- 当前版本：**0.42.0** · tag **`v0.42.0` 已打**（2026-12-19，`release-check.sh` 全 PASS；0.38.0 = M1、
+  0.39.0 = M2、0.40.0 = M3 前置 + Hertz 健康契约、0.41.0 = M3 提供方 `ai-text`、0.42.0 = M4 写操作授权；
+  均已合入 `main` 并推送）。
   六处一致：`backend/config.py:APP_VERSION`、`pyproject.toml`、`package.json`、
   `frontend/package.json`、`electron/package.json`（`test_version_drift.py` 守这五处）
   + `uv.lock` 项目自身那条（靠 `uv sync`）
-- 上一个已发版：0.37.0（tag `v0.37.0`，2026-10-18）
+- 上一个已发版：0.37.0（tag `v0.37.0`，2026-10-18）；0.38.0–0.41.0 未单独打 tag，随 0.42.0 一起发
 - 恢复点 tag：`pre-docs-shuffle-2026-10-17`（文档治理前的 `5201377`）
 
 ## 当前阶段
@@ -53,7 +54,8 @@ Electron 大版本升级仍是独立高危待办。
 
 | 提交 | 变了什么 |
 |---|---|
-| **本轮** | **M4（0.42.0）**：写操作授权——Hub↔Arborist 配对凭据（对端只存哈希、文件 0600）、`(arborist, actions, open)` allowlist（SDK 接受 `actions` 能力）、审计 JSONL 摘要、撤销（对端不可达保留本地 503）、写端点 CSRF/Origin 防线与跨源预检；Hub 页配对条 + 401 提示；变异 9 组全红（D-240） |
+| **本轮** | **发版收口（0.42.0，tag `v0.42.0`）**：`release-check.sh` 全 PASS（verify 9 步含 18 张排版基线 + PyInstaller 固化 927M + 产物级门禁）；修 `hertz.spec` 旧 kokoro hidden import（M3 前置搬迁后遗漏）+ spec 卫生判据 |
+| `53b3cab` | **M4（0.42.0）**：写操作授权——Hub↔Arborist 配对凭据（对端只存哈希、文件 0600）、`(arborist, actions, open)` allowlist（SDK 接受 `actions` 能力）、审计 JSONL 摘要、撤销（对端不可达保留本地 503）、写端点 CSRF/Origin 防线与跨源预检；Hub 页配对条 + 401 提示；变异 9 组全红（D-240） |
 | `575e5f7` | **M3 部分交付（0.41.0）**：共享能力 `ai-text` v1 提供方端点 + 内容无关适配器 + 四态/五类故障 reason + 错误脱敏 + SDK `parseAiTextResponse` + 共享夹具 + Hertz `[hertz]` 声明 `ai-text`；变异 7 组全红（D-239）。**Axiforge 支线因 ADR-031 不适用，未实现** |
 | `50aa0ec` | **M3 前置 + Hertz 自报健康（0.40.0）**：`backend/ai` 与内容业务解耦（端口注入，D-238，判据 4 条）；`/api/arbor/status` 契约 + Hertz `app.toml` 声明 `health` |
 | `f21e7d7` | **平台化 M2**（已合 main）：`arborist/sdk`（零依赖契约 + 校验器，21 条判据）、`[hertz]` 段落地（注册表解析时校验、`AppView.hertz`、Hub 显示能力徽标）、Axiforge 的 `app.toml` + 可选桥接（10 条判据，导入无 I/O、不重试、两态核心创作一致）；变异 5 组全红（D-237）。版本 0.39.0 |
@@ -71,15 +73,19 @@ Electron 大版本升级仍是独立高危待办。
 
 ## 门禁现状
 
-`bash scripts/verify.sh --quick`（2026-12-16）**M4 之后各段读数**：
+`bash scripts/release-check.sh`（2026-12-19，0.42.0 发版）：**PASS**（源码 9 步 → 重建固化包 → 产物级门禁）。
 
-- **绿**：文档链接 → ruff → pytest **947（2 分 21 秒）** → mdcore tsc → mdcore **441** → 前端 tsc
-- 前端 vitest **392/392**（verify 第 7 步通过）；前端 build 在沙箱里被 safe-delete 守卫拦
-  （`SAFE_DELETE_BULK_CONFIRM_REQUIRED`，环境问题不是代码）——关沙箱重跑 **通过**（12s）
-- 排版基线 18 张 `--quick` 跳过
+- verify 9 步：文档链接 → ruff → pytest **948** → mdcore tsc → mdcore **441** → 前端 tsc →
+  前端 vitest **392/392** → 前端 build → 排版基线 **18 张**，全绿
+- `build-backend.sh`：PyInstaller onedir 固化后端 **927M**，成功
+- `sim-newmachine.sh`：新库首启 / 迁移终点 / schema / health / API / 转写 502 / 进程守卫全绿，
+  产物回读版本 **0.42.0**，`SIM_RESULT: PASS`
 - Arborist 独立门禁：`typecheck` / `test`（**98 条** = Lifecycle 58 + SDK 40）/ `build` **全绿**
 - SDK 独立门禁：**40 条**全绿
-- Axiforge（另一仓）：`apps/web/src/shared/platform` 10 条仍绿（SDK 接受 `actions` 不影响它）
+- Axiforge（另一仓）：`apps/web/src/shared/platform` 10 条仍绿（不接 `ai-text`）
+
+环境备注：本机 safe-delete 守卫在清空 >50 个文件的旧产物目录时会拦截（vite 清 `frontend/dist`、
+PyInstaller 清 `electron/backend-dist/hertz-backend`）——把旧目录移走/清空后再跑即过，与代码无关。
 
 日常快速迭代：`uv run pytest -m "not ffmpeg" -q`（真 ffmpeg 家族分层）。
 
@@ -119,5 +125,5 @@ Electron 大版本升级仍是独立高危待办。
 ## 规模数字（改动后应重新核对）
 
 跟踪文件 **959**（含 app.toml）· 顶层目录 12（`arborist/` `fixtures/`）· 根级 md 5 ·
-pytest **947** · mdcore **441** · 前端 **392** · Arborist/SDK 合计 **98**（Lifecycle 58 + SDK 40）· Axiforge 桥接 **10** ·
+pytest **948** · mdcore **441** · 前端 **392** · Arborist/SDK 合计 **98**（Lifecycle 58 + SDK 40）· Axiforge 桥接 **10** ·
 排版基线 18 张 · 门禁 9 步 + Arborist 独立门禁 3 步 + SDK 1 步

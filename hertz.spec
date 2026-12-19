@@ -94,12 +94,14 @@ hiddenimports = (
     + [
         # backend.monoline.tts 链只被函数内懒导入（provider 按 protocol 分发），
         # 静态分析扫不到——漏任一个则固化包里切到 Kokoro 即 ImportError
-        # （v0.32 S1 env.py 教训同类）。
+        # （v0.32 S1 env.py 教训同类）。KokoroProvider 在 M3 前置（D-238）从
+        # backend.ai.providers.kokoro 移入 backend.monoline.kokoro_provider——旧路径
+        # 不在了，PyInstaller 对找不到的 hidden import 只打 ERROR 继续构建，产物才缺。
         "backend.monoline.tts_zh",
         "backend.monoline.voices",
         "backend.monoline.narration",
         "backend.monoline.llm_plan",
-        "backend.ai.providers.kokoro",
+        "backend.monoline.kokoro_provider",
     ]
 )
 

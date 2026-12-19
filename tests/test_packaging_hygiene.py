@@ -168,6 +168,35 @@ def test_local_engine_not_blocked_from_bundle() -> None:
         assert pkg not in blocked, f"{pkg} 又被排除出固化包——打包版将静默失去该能力"
 
 
+def test_spec_hiddenimports_point_at_real_modules() -> None:
+    """hertz.spec 的 hiddenimports 不得指向已搬迁/不存在的自研模块。
+
+    PyInstaller 对找不到的 hidden import **只打 ERROR 日志继续构建**——M3 前置把
+    `KokoroProvider` 从 `backend.ai.providers.kokoro` 搬到 `backend.monoline.kokoro_provider`
+    后，spec 没跟着改：构建"成功"但固化包里切到 Kokoro 即 ImportError（v0.31 同类教训）。
+    """
+    spec_tree = ast.parse((ROOT / "hertz.spec").read_text(encoding="utf-8"))
+    declared = sorted(
+        {
+            node.value
+            for node in ast.walk(spec_tree)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and node.value.startswith("backend.")
+        }
+    )
+    assert declared, "hertz.spec 里读不到任何 backend.* 的隐藏导入登记"
+    missing = []
+    for dotted in declared:
+        try:
+            found = importlib.util.find_spec(dotted)
+        except (ImportError, ValueError, ModuleNotFoundError):
+            found = None
+        if found is None:
+            missing.append(dotted)
+    assert not missing, "hertz.spec 登记的模块已不存在（固化包会缺它们）: " + ", ".join(missing)
+
+
 def test_frozen_entrypoint_declares_freeze_support() -> None:
     """冻结入口必须先 freeze_support()。
 

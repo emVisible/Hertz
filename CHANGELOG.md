@@ -13,7 +13,7 @@
 
 （暂无）
 
-## [0.42.0] - 2026-12-16
+## [0.42.0] - 2026-12-19
 
 **M4（D-240）：Hub 写操作授权——配对凭据 + `(arborist, actions, open)` allowlist + 审计摘要 + 撤销 + CSRF 防线。**
 
@@ -37,6 +37,11 @@
 - 新增判据：backend +19（`test_hub_authorization.py` 16 + `test_hub_client.py` 3）、
   Arborist +9（`pairing.test.ts` 5 + `httpapi.test.ts` 3 + 契约 1）、SDK +1、前端 +4；
   成对变异 9 组全红（D-240）
+- **发版修复**：`hertz.spec` 的 hiddenimports 还写着 M3 前置前的旧路径
+  `backend.ai.providers.kokoro`（已迁至 `backend.monoline.kokoro_provider`）——PyInstaller 对找不到的
+  hidden import 只打 ERROR 仍构建成功，固化包切 Kokoro 才 ImportError。已更正，并新增
+  `tests/test_packaging_hygiene.py::test_spec_hiddenimports_point_at_real_modules`（spec 里登记的
+  每个 `backend.*` 模块必须可解析）
 - **范围**：只授权已证明的 `open`（者 Arborist 既有受控动作），不给目标应用新增动作端点；
   配对初始化无交互确认 UI（回环 + `X-Arbor` + 冲突保护）
 
