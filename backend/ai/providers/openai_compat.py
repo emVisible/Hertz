@@ -34,6 +34,16 @@ def _hint_for(base_url: str, model: str, status: int | None) -> str:
             "（没有则 `ollama pull <模型名>`）；3）如开着 Clash/代理，确认 localhost "
             "已走直连（Hertz 已默认绕过环境代理变量）。"
         )
+    if status == 401:
+        return (
+            f"远端模型认证被拒（{base_url} 模型 {model}，HTTP 401）："
+            "API Key 无效、过期或没填对；请到设置页检查该服务商的密钥。"
+        )
+    if status == 403:
+        return (
+            f"远端模型拒绝访问（{base_url} 模型 {model}，HTTP 403）："
+            "密钥有效但没有该模型/订阅的权限（如 OpenCode Go 需 Go 订阅）。"
+        )
     return f"远端模型调用失败（{base_url} 模型 {model}，HTTP {status}），稍后重试或切换模型。"
 
 

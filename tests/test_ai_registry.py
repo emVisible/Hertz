@@ -60,6 +60,36 @@ async def test_create_provider_with_opencode_go_template(client) -> None:
     await client.delete(f"/api/ai/providers/{data['id']}")
 
 
+async def test_fetch_models_without_key_is_explained_not_401(client) -> None:
+    """未配 key 时不能拿 `not-needed` 冒充密钥去换一个 401：先明说没配 key。"""
+    resp = await client.post(
+        "/api/ai/providers",
+        json={"name": "OpenCode Go NoKey", "template": "opencode-go", "api_keys": []},
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    try:
+        fetched = await client.post(f"/api/ai/providers/{data['id']}/fetch-models")
+        assert fetched.status_code == 502
+        assert "尚未配置 API Key" in fetched.json()["detail"]
+
+        tested = await client.post(f"/api/ai/providers/{data['id']}/test", json={})
+        assert tested.status_code == 200
+        assert tested.json()["ok"] is False
+        assert "尚未配置 API Key" in tested.json()["detail"]
+    finally:
+        await client.delete(f"/api/ai/providers/{data['id']}")
+
+
+def test_error_hint_for_401_and_403_is_actionable() -> None:
+    from backend.ai.providers.openai_compat import _hint_for
+
+    msg401 = _hint_for("https://opencode.ai/inference/go/openai/v1", "", 401)
+    assert "401" in msg401 and "API Key" in msg401
+    msg403 = _hint_for("https://opencode.ai/inference/go/openai/v1", "", 403)
+    assert "403" in msg403 and "订阅" in msg403
+
+
 @pytest.mark.asyncio
 async def test_openai_compat_sends_identity_ua_and_extra_headers() -> None:
     """出站请求自带 Hertz 身份 UA；opencode-go 的会话头随 extra_headers 落进客户端。"""

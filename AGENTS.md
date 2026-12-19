@@ -12,7 +12,7 @@ backend/     FastAPI（Python 3.12，uv 管理，端口 8787）
 frontend/    React + Vite（端口 3000）
 packages/mdcore/  排版内核：markdown-it 管线、主题、微信/知乎/小红书产物层
 electron/    壳（开发态连 :8787；打包态拉起冻结后端 electron/backend-dist）
-tests/       pytest（874）；packages 与 frontend 各有自己的 vitest
+tests/       pytest（876）；packages 与 frontend 各有自己的 vitest
 data/        用户数据（2.4GB，**别删、别提交**）
 ```
 

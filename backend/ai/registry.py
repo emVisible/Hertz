@@ -158,10 +158,10 @@ class ProviderRegistry:
     def _decrypt_keys(self, encrypted: str) -> list[str]:
         if not encrypted:
             return []
-        return [k for k in self.crypto.decrypt(encrypted).split(_KEY_SEP) if k]
+        return [k.strip() for k in self.crypto.decrypt(encrypted).split(_KEY_SEP) if k.strip()]
 
     def _encrypt_keys(self, keys: list[str]) -> str:
-        return self.crypto.encrypt(_KEY_SEP.join(k for k in keys if k))
+        return self.crypto.encrypt(_KEY_SEP.join(k.strip() for k in keys if k and k.strip()))
 
     async def list_models(self, provider_id: UUID | None = None) -> list[dict]:
         await self._seed_from_env()
@@ -348,6 +348,11 @@ class ProviderRegistry:
                     raise ValueError("模型列表刚刚拉取过，60 秒内请勿重复请求（防限流）")
             keys = self._decrypt_keys(row.encrypted_keys)
             tpl = TEMPLATE_INDEX.get(row.template)
+        needs_key = not (tpl and not tpl.needs_key)
+        if needs_key and not keys:
+            raise RuntimeError(
+                "尚未配置 API Key：请先编辑该服务商填入密钥，再拉取模型列表"
+            )
         client = OpenAICompatProvider(
             api_key=keys[0] if keys else "not-needed",
             base_url=row.base_url or (tpl.base_url if tpl else ""),
@@ -385,6 +390,14 @@ class ProviderRegistry:
         target = next((m for m in chat_models if m["key"] == model_key), None) or (
             chat_models[0] if chat_models else None
         )
+        tpl = TEMPLATE_INDEX.get(row.template)
+        needs_key = not (tpl and not tpl.needs_key)
+        if needs_key and not keys:
+            return {
+                "ok": False,
+                "model": model_key or "",
+                "detail": "尚未配置 API Key：请先编辑该服务商填入密钥",
+            }
         if target is None:
             return {"ok": False, "detail": "no chat model configured"}
         client = OpenAICompatProvider(

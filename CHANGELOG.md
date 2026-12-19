@@ -19,6 +19,9 @@
   `x-opencode-session`（TaskRouter 实例级、进程内稳定）——按 OpenCode Go 的客户端约定
 - 判据 4 条（`tests/test_ai_registry.py`）：模板表含 opencode-go 且 base_url 精确、用模板创建 Provider、
   UA/extra_headers 落进客户端、会话头只给 opencode-go；三组成对变异全红
+- 拉取模型列表 / 连通性测试：需要 key 的 Provider 没配 key 时不再发送 `not-needed` 冒充密钥换回
+  401，而是明确报「尚未配置 API Key」；401/403 的远端错误提示改为可操作（检查密钥 / 订阅权限）；
+  存取 key 时 strip 首尾空白。判据 +2，变异 2 组全红
 
 ## [0.43.0] - 2026-12-19
 
