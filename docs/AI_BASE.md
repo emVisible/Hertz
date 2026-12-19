@@ -37,7 +37,7 @@
 
 ### Provider（模型服务商）
 统一注册表管理三类连接器（v3.0 解耦：不再有 settings 直配）：
-- **对话模型**（openai_compat 协议）：DeepSeek / 硅基流动（内置 `deepseek-ai/DeepSeek-V3.2`）/ Ollama / OpenAI / 自定义
+- **对话模型**（openai_compat 协议）：DeepSeek / 硅基流动（内置 `deepseek-ai/DeepSeek-V3.2`）/ Ollama / OpenAI / OpenCode Go（`opencode-go` 模板：`https://opencode.ai/inference/go/openai/v1`，需 Go 订阅 key；出站带 `User-Agent: Hertz/<version>` 与 `x-opencode-session`）/ 自定义
 - **ComfyUI**（comfyui 协议，自动种子）：本地出图，配置 = base_url
 - **Edge TTS**（edge_tts 协议，自动种子）：语音合成，模型列表 = 音色
 

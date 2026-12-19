@@ -14,6 +14,7 @@ from collections.abc import AsyncIterator
 import httpx
 
 from backend.ai.types import ChatMessage
+from backend.config import APP_VERSION
 
 # 瞬时网关错误：ollama 过载/代理闪断时会吐这些，重试往往就好（幂等 POST）。
 _RETRYABLE_STATUS = {502, 503, 504}
@@ -43,6 +44,7 @@ class OpenAICompatProvider:
         base_url: str = "https://api.deepseek.com/v1",
         model: str = "deepseek-chat",
         max_retries: int = 2,
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
         self.model = model
         self.max_retries = max_retries
@@ -50,9 +52,14 @@ class OpenAICompatProvider:
         from backend.infrastructure.net import client_kwargs
 
         base = base_url.rstrip("/")
+        headers = {"User-Agent": f"Hertz/{APP_VERSION}"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        if extra_headers:
+            headers.update(extra_headers)
         self._client = httpx.AsyncClient(
             base_url=base,
-            headers={"Authorization": f"Bearer {api_key}"} if api_key else {},
+            headers=headers,
             # 本地 Provider（Ollama/ComfyUI/xinference 常在 127.0.0.1）必须直连：
             # 代理到不了回环地址，Clash 在时只会回 502；判据在 infrastructure/net。
             # 远端主机则照常跟随环境变量里的代理设置（v0.33 收口后有意的行为变化）。

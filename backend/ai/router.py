@@ -15,6 +15,7 @@ import json
 import logging
 import re
 import time
+import uuid
 from dataclasses import dataclass
 
 from backend.ai.ports import InsightSuffixProvider, TitleCleaner, TTSProviderFactory
@@ -47,6 +48,7 @@ class _ResolvedModel:
     role: str
     operation: str
     caller: str
+    template: str = ""
 
 
 class TaskRouter:
@@ -69,6 +71,14 @@ class TaskRouter:
         self._insight_suffix_provider = insight_suffix
         self._tidy_title: TitleCleaner = tidy_title or (lambda text: text)
         self._tts_providers: dict[str, TTSProviderFactory] = dict(tts_providers or {})
+        # OpenCode Go 客户端约定（docs/console/go）：每次会话发稳定 session id，
+        # 供对端路由/提示缓存；本进程生命周期内固定一把。
+        self._opencode_session = uuid.uuid4().hex
+
+    def _session_headers(self, resolved: _ResolvedModel) -> dict[str, str] | None:
+        if resolved.template == "opencode-go":
+            return {"x-opencode-session": self._opencode_session}
+        return None
 
     # ----- capability introspection（兼容旧 API） -----
 
@@ -128,6 +138,7 @@ class TaskRouter:
                         role=role,
                         operation="",
                         caller="",
+                        template=provider.get("template", ""),
                     )
             return None
         try:
@@ -144,6 +155,7 @@ class TaskRouter:
             role=role,
             operation="",
             caller="",
+            template=resolved.get("template", ""),
         )
 
     async def _collect(
@@ -181,6 +193,7 @@ class TaskRouter:
                 api_key=key,
                 base_url=resolved.base_url,
                 model=resolved.model_key,
+                extra_headers=self._session_headers(resolved),
             )
             start = time.perf_counter()
             try:
@@ -300,6 +313,7 @@ class TaskRouter:
             api_key=resolved.api_keys[0] if resolved.api_keys else "not-needed",
             base_url=resolved.base_url,
             model=resolved.model_key,
+            extra_headers=self._session_headers(resolved),
         )
         started = time.perf_counter()
         try:

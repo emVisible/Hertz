@@ -11,7 +11,14 @@
 
 ## [Unreleased]
 
-（暂无）
+### 接入 OpenCode Go（AI 底座 Provider 模板 + 客户端标识）
+
+- `backend/ai/templates.py` 新增 `opencode-go` 模板：`base_url = https://opencode.ai/inference/go/openai/v1`
+  （OpenAI Chat Completions 兼容；模型列表走 `GET /models` 实测可达），`needs_key = true`、协议 `openai_compat`
+- `OpenAICompatProvider` 出站统一带 `User-Agent: Hertz/<version>`；`opencode-go` 另带
+  `x-opencode-session`（TaskRouter 实例级、进程内稳定）——按 OpenCode Go 的客户端约定
+- 判据 4 条（`tests/test_ai_registry.py`）：模板表含 opencode-go 且 base_url 精确、用模板创建 Provider、
+  UA/extra_headers 落进客户端、会话头只给 opencode-go；三组成对变异全红
 
 ## [0.43.0] - 2026-12-19
 

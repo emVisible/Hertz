@@ -51,6 +51,12 @@ PROVIDER_TEMPLATES: tuple[ProviderTemplate, ...] = (
         desc="GPT 系列，通用能力标杆（按量计费）",
     ),
     ProviderTemplate(
+        key="opencode-go",
+        name="OpenCode Go",
+        base_url="https://opencode.ai/inference/go/openai/v1",
+        desc="OpenCode Go 订阅（$10/月起）：Kimi / GLM / DeepSeek / Qwen 等模型，订阅额度内使用",
+    ),
+    ProviderTemplate(
         key="comfyui",
         name="ComfyUI（本地出图）",
         base_url="http://127.0.0.1:8188",

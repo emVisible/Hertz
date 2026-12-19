@@ -33,6 +33,72 @@ def test_keychain_decrypt_garbage_returns_empty() -> None:
     assert crypto.decrypt("not-a-valid-fernet-token") == ""
 
 
+async def test_ai_templates_include_opencode_go(client) -> None:
+    """OpenCode Go 模板：OpenAI 兼容基址 + 需要订阅 key。"""
+    tpls = {
+        t["key"]: t
+        for t in (await client.get("/api/ai/templates")).json()["templates"]
+    }
+    tpl = tpls.get("opencode-go")
+    assert tpl is not None, "模板库缺 opencode-go"
+    assert tpl["base_url"] == "https://opencode.ai/inference/go/openai/v1"
+    assert tpl["protocol"] == "openai_compat"
+    assert tpl["needs_key"] is True
+
+
+async def test_create_provider_with_opencode_go_template(client) -> None:
+    """用模板创建 Provider：base_url 取模板值（不硬编码模型名）。"""
+    resp = await client.post(
+        "/api/ai/providers",
+        json={"name": "OpenCode Go", "template": "opencode-go", "api_keys": ["oc_sk_test"]},
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["key"] == "opencode-go"
+    assert data["base_url"] == "https://opencode.ai/inference/go/openai/v1"
+    assert data["template"] == "opencode-go"
+    await client.delete(f"/api/ai/providers/{data['id']}")
+
+
+@pytest.mark.asyncio
+async def test_openai_compat_sends_identity_ua_and_extra_headers() -> None:
+    """出站请求自带 Hertz 身份 UA；opencode-go 的会话头随 extra_headers 落进客户端。"""
+    from backend.config import APP_VERSION
+
+    provider = OpenAICompatProvider(
+        api_key="k",
+        base_url="https://opencode.ai/inference/go/openai/v1",
+        model="kimi-k3",
+        extra_headers={"x-opencode-session": "sess-1"},
+    )
+    try:
+        assert provider._client.headers["user-agent"] == f"Hertz/{APP_VERSION}"
+        assert provider._client.headers["x-opencode-session"] == "sess-1"
+        assert provider._client.headers["authorization"] == "Bearer k"
+    finally:
+        await provider.aclose()
+
+
+def test_task_router_session_header_only_for_opencode_go() -> None:
+    """会话头只给 opencode-go：普通 provider 不夹带 OpenCode 专有头。"""
+    from backend.ai.router import TaskRouter, _ResolvedModel
+
+    router = TaskRouter()
+    base = {
+        "provider_key": "p",
+        "model_key": "m",
+        "base_url": "https://x/v1",
+        "api_keys": [],
+        "role": "fast",
+        "operation": "",
+        "caller": "",
+    }
+    go = _ResolvedModel(**base, template="opencode-go")
+    plain = _ResolvedModel(**base, template="deepseek")
+    assert router._session_headers(go) == {"x-opencode-session": router._opencode_session}
+    assert router._session_headers(plain) is None
+
+
 def test_openai_compat_provider_list_models_url() -> None:
     """list_models 打 /models 端点（不真正联网——仅验证 URL 构造）。"""
     provider = OpenAICompatProvider(api_key="sk-x", base_url="https://example.com/v1")
