@@ -13,14 +13,14 @@
 
 ### 导航瘦身：图文工坊并入执行、画布并入素材、成本控制并入设置
 
-- 左侧顶级导航只剩 **看板 / 执行 / 编排 / 素材 / 设置**；「设置」系统组被 Sidebar 钉在底端（独立底部导航）
+- 左侧导航重排为两段：**上方 3 个**（看板 / 执行 / 编排），**下方** 素材 → 一条分割线 → 设置（贴底）；组内多余分割线移除
 - 图文工坊 → 执行页第四 tab（Studio 编排 / 内容流水线 / 文稿成片 / 图文工坊）；`/mdstudio` 重定向到
   `/execution?mode=mdstudio`
 - 画布 → 素材页第三 tab（素材 / 文档 / 画布），`?tab=canvas` 深链（`/canvas` 重定向到
   `/assets?tab=canvas`）——共用入口，数据层（画布卡片↔素材条目）尚未融合
 - 成本控制 → 设置页 `cost` 分区（`CostPage` 支持 `embedded`）；`/cost` 重定向到
   `/config?section=cost`（⌘K 面板的设置分区自动带出它）
-- 判据 +6（`Sidebar.test.tsx` 1、`ExecutionPage.test.tsx` 2、`assetsTabs.test.ts` 3）+
+- 判据 +7（`Sidebar.test.tsx` 2、`ExecutionPage.test.tsx` 2、`assetsTabs.test.ts` 3）+
   `sections.test.ts` 的双语键检查自动覆盖 `settings.cost`；三组变异全红
 
 ### 接入 OpenCode Go（AI 底座 Provider 模板 + 客户端标识）

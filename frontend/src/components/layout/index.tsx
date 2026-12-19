@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 
 import { Icon, type IconName } from '../ui'
@@ -47,21 +47,26 @@ export interface SidebarProps {
 }
 
 export function Sidebar({ items, footer }: SidebarProps) {
-  // 系统组（设置）钉在侧栏最下方：低频配置域，不该和日常页面抢视线。
-  const primary = items.filter((item) => item.group !== 'system')
+  // 布局（2026-12-19）：上方只放 3 个日常页；下方钉住 素材 + 一条分割线 + 设置。
+  // 组内不再画多余分割线——线只留「素材 | 设置」这一条。
+  const primary = items.filter((item) => item.group === 'produce')
+  const assets = items.filter((item) => item.group === 'assets')
   const system = items.filter((item) => item.group === 'system')
   return (
     <aside className="flex w-16 shrink-0 flex-col items-center border-r border-border bg-surface-1 py-3">
       <nav className="flex flex-1 flex-col items-center gap-1 overflow-y-auto" aria-label="Primary">
-        {primary.map((item, i) => (
-          <Fragment key={item.to}>
-            {i > 0 && primary[i - 1].group !== item.group && <div className="my-1 h-px w-8 bg-border" />}
-            <NavLinkButton item={item} />
-          </Fragment>
+        {primary.map((item) => (
+          <NavLinkButton key={item.to} item={item} />
         ))}
       </nav>
-      {system.length > 0 && (
-        <nav className="flex flex-col items-center gap-1 border-t border-border pt-2" aria-label="System">
+      {(assets.length > 0 || system.length > 0) && (
+        <nav className="flex flex-col items-center gap-1" aria-label="Secondary">
+          {assets.map((item) => (
+            <NavLinkButton key={item.to} item={item} />
+          ))}
+          {assets.length > 0 && system.length > 0 && (
+            <div role="separator" data-testid="sidebar-divider" className="my-1 h-px w-8 bg-border" />
+          )}
           {system.map((item) => (
             <NavLinkButton key={item.to} item={item} />
           ))}

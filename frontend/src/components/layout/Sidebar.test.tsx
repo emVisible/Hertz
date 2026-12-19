@@ -7,26 +7,44 @@ import { Sidebar, type NavItem } from './index'
 const items: NavItem[] = [
   { to: '/dashboard', icon: 'whisper', label: '看板', group: 'produce' },
   { to: '/execution', icon: 'console', label: '执行', group: 'produce' },
+  { to: '/plans', icon: 'plans', label: '编排', group: 'produce' },
   { to: '/assets', icon: 'box', label: '素材', group: 'assets' },
   { to: '/config', icon: 'config', label: '设置', group: 'system' },
 ]
 
-describe('Sidebar 分组', () => {
-  it('系统组（设置）单独钉在底部导航，主区只有日常页面', () => {
+describe('Sidebar 布局', () => {
+  it('上方只放 3 个日常页（看板/执行/编排），且组内没有分割线', () => {
     render(
       <MemoryRouter>
         <Sidebar items={items} footer={<span>Hertz</span>} />
       </MemoryRouter>,
     )
-    const navs = screen.getAllByRole('navigation')
-    expect(navs).toHaveLength(2)
-    const primary = within(navs[0])
-    const system = within(navs[1])
-    expect(primary.getByTitle('看板')).toBeInTheDocument()
-    expect(primary.getByTitle('执行')).toBeInTheDocument()
-    expect(primary.getByTitle('素材')).toBeInTheDocument()
-    expect(primary.queryByTitle('设置')).toBeNull()
-    expect(system.getByTitle('设置')).toBeInTheDocument()
-    expect(system.queryByTitle('执行')).toBeNull()
+    const [primary, secondary] = screen.getAllByRole('navigation')
+    const top = within(primary)
+    expect(top.getByTitle('看板')).toBeInTheDocument()
+    expect(top.getByTitle('执行')).toBeInTheDocument()
+    expect(top.getByTitle('编排')).toBeInTheDocument()
+    expect(top.queryByTitle('素材')).toBeNull()
+    expect(top.queryByTitle('设置')).toBeNull()
+    expect(primary.querySelectorAll('[role="separator"]').length).toBe(0)
+    expect(within(secondary).getByTitle('素材')).toBeInTheDocument()
+    expect(within(secondary).getByTitle('设置')).toBeInTheDocument()
+  })
+
+  it('底部是 素材 → 一条分割线 → 设置（仅此一条线）', () => {
+    render(
+      <MemoryRouter>
+        <Sidebar items={items} footer={<span>Hertz</span>} />
+      </MemoryRouter>,
+    )
+    const [, secondary] = screen.getAllByRole('navigation')
+    const children = Array.from(secondary.children)
+    const assetsIdx = children.findIndex((el) => el.getAttribute('title') === '素材')
+    const dividerIdx = children.findIndex((el) => el.getAttribute('role') === 'separator')
+    const configIdx = children.findIndex((el) => el.getAttribute('title') === '设置')
+    expect(assetsIdx).toBeGreaterThanOrEqual(0)
+    expect(dividerIdx).toBe(assetsIdx + 1)
+    expect(configIdx).toBe(dividerIdx + 1)
+    expect(secondary.querySelectorAll('[role="separator"]').length).toBe(1)
   })
 })
