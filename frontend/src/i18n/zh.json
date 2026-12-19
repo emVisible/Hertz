@@ -701,7 +701,8 @@
     "publishLookaheadHint": "1 = 只排当天（窗口排满就保持未排期，等你手动设）。调到 7 就能提前把未来一周的内容排进窗口——此前无论怎么调都只能排到明天为止。",
     "publishThrottled": "限速冻结中，约 {s} 秒后恢复（每次最多尝试 {n} 次）",
     "publishFailures7d": "近 7 天发布失败：",
-    "itemRetryBudget": "条目重试上限（超出则需人工确认）"
+    "itemRetryBudget": "条目重试上限（超出则需人工确认）",
+    "cost": "成本控制"
   },
   "execution": {
     "modeStudio": "Studio 编排",
@@ -763,7 +764,8 @@
     "viewDetail": "详情列表",
     "goDownload": "去下载",
     "open": "打开",
-    "folder": "文件夹"
+    "folder": "文件夹",
+    "canvasHint": "画布与素材共用同一入口：画布是灵感板，可导入/导出 .revel.json、把卡片送进 Studio 编排；素材文件在「素材」里。"
   },
   "download": {
     "title": "下载",

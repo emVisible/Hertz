@@ -130,7 +130,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         icon: 'canvas',
         run: () => {
           useBoardStore.getState().addBoard()
-          navigate('/canvas')
+          navigate('/assets?tab=canvas')
           onClose()
         },
       })

@@ -52,7 +52,7 @@ D-238：`backend/ai/**` 与内容业务解耦（端口注入）。
 `bash scripts/verify.sh --quick`（2026-12-19，0.43.0 撤平台化后）：**ALL GATES PASSED**
 
 - 文档链接 → ruff → pytest **876** → mdcore tsc → mdcore **441** → 前端 tsc →
-  前端 vitest **379/379** → 前端 build（13s）；排版基线 18 张 `--quick` 跳过
+  前端 vitest **385/385** → 前端 build（13s）；排版基线 18 张 `--quick` 跳过
 - 发版门禁 `scripts/release-check.sh`：**PASS**（源码 9 步含 18 张排版基线 → PyInstaller 固化 → 产物级门禁）
 - 日常快速迭代：`uv run pytest -m "not ffmpeg" -q`（真 ffmpeg 家族分层）
 
@@ -87,4 +87,4 @@ D-238：`backend/ai/**` 与内容业务解耦（端口注入）。
 ## 规模数字（改动后应重新核对）
 
 跟踪文件 **855**（含 app.toml）· docs 40 · 顶层目录 10 · 根级 md 5 · pytest **876** · mdcore **441** ·
-前端 **379** · 排版基线 18 张 · 门禁 9 步
+前端 **385** · 排版基线 18 张 · 门禁 9 步

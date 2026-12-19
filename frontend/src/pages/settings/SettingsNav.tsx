@@ -11,6 +11,7 @@ import { Badge, Icon } from '../../components/ui'
 export const SETTINGS_SECTIONS = [
   { id: 'general', icon: 'moon', labelKey: 'settings.general' },
   { id: 'ai', icon: 'studio', labelKey: 'settings.ai' },
+  { id: 'cost', icon: 'tag', labelKey: 'settings.cost' },
   { id: 'norms', icon: 'library', labelKey: 'settings.navNorms' },
   { id: 'goal', icon: 'pin', labelKey: 'settings.navGoal' },
   { id: 'prompts', icon: 'pen', labelKey: 'settings.prompts' },

@@ -34,6 +34,7 @@ import {
   type AssetView,
 } from './AssetViews'
 import { DuplicatesModal, OrganizeModal } from './AssetTools'
+import { CanvasPage } from '../canvas/CanvasPage'
 
 const STATUS_TONE: Record<DownloadStatus, 'neutral' | 'success' | 'warning' | 'error' | 'primary'> = {
   pending: 'neutral',
@@ -87,6 +88,10 @@ export function AssetsPage() {
   useEffect(() => {
     const initial = searchParams.get('path')
     if (initial && initial.trim()) setCurrentPath(initial.trim())
+  }, [searchParams])
+  // 深链 `/assets?tab=canvas`（画布并入素材入口）：同路由重导航用 effect 响应
+  useEffect(() => {
+    if (searchParams.get('tab') === 'canvas') setSideTab('canvas')
   }, [searchParams])
   const roots = useQuery({ queryKey: ['library-roots'], queryFn: () => api.get<RootsTree>('/api/library/roots') })
   const scan = useQuery({
@@ -167,7 +172,9 @@ export function AssetsPage() {
   const [tagDraft, setTagDraft] = useState('')
   const [downloadBarOpen, setDownloadBarOpen] = useState(false)
   const [confirm, setConfirm] = useState<{ title: string; onConfirm: () => void } | null>(null)
-  const [sideTab, setSideTab] = useState<'assets' | 'docs'>('assets')
+  const [sideTab, setSideTab] = useState<'assets' | 'docs' | 'canvas'>(
+    () => (searchParams.get('tab') === 'canvas' ? 'canvas' : 'assets'),
+  )
   const [docPreview, setDocPreview] = useState<string | null>(null)
   const [editingDoc, setEditingDoc] = useState(false)
   const [docDraft, setDocDraft] = useState('')
@@ -375,6 +382,17 @@ export function AssetsPage() {
           >
             {t('assets.tabDocs')}
           </button>
+          <button
+            type="button"
+            onClick={() => setSideTab('canvas')}
+            className={`flex-1 border-b-2 px-2 py-2 text-xs font-medium transition-colors ${
+              sideTab === 'canvas'
+                ? 'border-primary text-text-primary'
+                : 'border-transparent text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            {t('nav.canvas')}
+          </button>
         </div>
         {sideTab === 'assets' ? (
           <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
@@ -445,7 +463,7 @@ export function AssetsPage() {
               <p className="px-2 pt-3 text-xs leading-relaxed text-text-disabled">{t('assets.noTags')}</p>
             )}
           </div>
-        ) : (
+        ) : sideTab === 'docs' ? (
           <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
             <div className="p-1">
               <Button size="sm" className="w-full" onClick={() => setNewDocOpen(true)}>
@@ -473,13 +491,27 @@ export function AssetsPage() {
               <p className="px-2 pt-2 text-xs leading-relaxed text-text-disabled">{t('docs.emptyList')}</p>
             )}
           </div>
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 text-xs leading-relaxed text-text-secondary">
+            {t('assets.canvasHint')}
+          </div>
         )}
         <div className="border-t border-border p-2 text-[10px] text-text-disabled">
-          {sideTab === 'docs' ? t('assets.tabDocs') : currentPath ?? roots.data?.base ?? ''}
+          {sideTab === 'docs'
+            ? t('assets.tabDocs')
+            : sideTab === 'canvas'
+              ? t('nav.canvas')
+              : currentPath ?? roots.data?.base ?? ''}
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {sideTab === 'canvas' ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <CanvasPage />
+          </div>
+        ) : (
+          <>
         {/* 顶栏：标题 + 搜索 + 下载 */}
         <div className="flex items-center gap-3 border-b border-border bg-surface-1 px-4 py-2">
           <h1 className="text-sm font-semibold text-text-primary">{t('assets.title')}</h1>
@@ -893,6 +925,8 @@ export function AssetsPage() {
           </span>
         </div>
         </>
+        )}
+          </>
         )}
       </div>
 

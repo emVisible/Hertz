@@ -105,7 +105,7 @@ function fmtTokens(n: number | null | undefined): string {
   return String(n)
 }
 
-export function CostPage() {
+export function CostPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation()
   const [days, setDays] = useState<number>(30)
   const [domainFilter, setDomainFilter] = useState<string>('')
@@ -135,20 +135,28 @@ export function CostPage() {
     setOffset(0)
   }
 
+  const heading = (
+    <>
+      <Icon name="tag" size={embedded ? 15 : 17} className="text-primary" />
+      {t('cost.title')}
+      {data && (
+        <Badge tone="neutral">
+          {data.currency.code}
+          {data.currency.rate !== 1 ? ` @${data.currency.rate}` : ''}
+        </Badge>
+      )}
+    </>
+  )
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+    <div className={embedded ? 'flex flex-col gap-4' : 'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4'}>
       {/* 头部：标题 + 区间切换 + 单价管理入口 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-base font-semibold text-text-primary">
-          <Icon name="tag" size={17} className="text-primary" />
-          {t('cost.title')}
-          {data && (
-            <Badge tone="neutral">
-              {data.currency.code}
-              {data.currency.rate !== 1 ? ` @${data.currency.rate}` : ''}
-            </Badge>
-          )}
-        </h1>
+        {embedded ? (
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-text-primary">{heading}</h2>
+        ) : (
+          <h1 className="flex items-center gap-2 text-base font-semibold text-text-primary">{heading}</h1>
+        )}
         <div className="flex items-center gap-2">
           <Select
             aria-label={t('cost.range')}

@@ -686,7 +686,8 @@
     "publishLookaheadHint": "1 = today only (when windows fill up, the item stays unscheduled for you to place manually). Set 7 to plan a week ahead — previously no value could schedule past tomorrow.",
     "publishThrottled": "Rate-limited, resuming in ~{s}s (up to {n} attempts each)",
     "publishFailures7d": "Publish failures, last 7 days:",
-    "itemRetryBudget": "Per-item retry budget (beyond this, manual review)"
+    "itemRetryBudget": "Per-item retry budget (beyond this, manual review)",
+    "cost": "Costs"
   },
   "execution": {
     "modeStudio": "Studio",
@@ -748,7 +749,8 @@
     "viewDetail": "Detail list",
     "goDownload": "Download",
     "open": "Open",
-    "folder": "Folder"
+    "folder": "Folder",
+    "canvasHint": "Canvas lives with Assets: the idea board can import/export .revel.json and send cards to Studio; asset files are under Assets."
   },
   "download": {
     "title": "Downloads",

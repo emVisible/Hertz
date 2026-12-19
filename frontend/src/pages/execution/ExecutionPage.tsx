@@ -9,8 +9,9 @@ import { useModelSwitch } from '../../hooks/useModelSwitch'
 import { StudioView } from './StudioView'
 import { PipelineView } from './PipelineView'
 import { MonolinePage } from '../monoline/MonolinePage'
+import { MdStudioPage } from '../mdstudio/MdStudioPage'
 
-type Mode = 'studio' | 'pipeline' | 'monoline'
+type Mode = 'studio' | 'pipeline' | 'monoline' | 'mdstudio'
 
 /** 执行工作台：第二级路由（Studio / Pipeline / 文稿成片切换）+ 组装。
  *  Studio 域与 Pipeline 域分别位于 StudioView.tsx / PipelineView.tsx（解耦）；
@@ -22,7 +23,7 @@ export function ExecutionPage() {
   const [params, setParams] = useSearchParams()
   const [mode, setModeState] = useState<Mode>(() => {
     const m = params.get('mode')
-    if (m === 'pipeline' || m === 'monoline') return m
+    if (m === 'pipeline' || m === 'monoline' || m === 'mdstudio') return m
     return 'studio'
   })
 
@@ -44,6 +45,7 @@ export function ExecutionPage() {
             { id: 'studio', label: t('execution.modeStudio') },
             { id: 'pipeline', label: t('execution.modePipeline') },
             { id: 'monoline', label: t('nav.monoline') },
+            { id: 'mdstudio', label: t('nav.mdstudio') },
           ]}
           active={mode}
           onChange={setMode}
@@ -53,6 +55,10 @@ export function ExecutionPage() {
       {mode === 'monoline' ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <MonolinePage />
+        </div>
+      ) : mode === 'mdstudio' ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <MdStudioPage />
         </div>
       ) : mode === 'studio' ? (
         <StudioView

@@ -17,10 +17,7 @@ import { AssetsPage } from '../pages/assets/AssetsPage'
 import { DashboardPage } from '../pages/dashboard/DashboardPage'
 import { PlansPage } from '../pages/plans/PlansPage'
 import { ExecutionPage } from '../pages/execution/ExecutionPage'
-import { CanvasPage } from '../pages/canvas/CanvasPage'
 import { SettingsPage } from '../pages/settings/SettingsPage'
-import { CostPage } from '../pages/cost/CostPage'
-import { MdStudioPage } from '../pages/mdstudio/MdStudioPage'
 
 export function AppShell() {
   const { t } = useTranslation()
@@ -64,17 +61,12 @@ export function AppShell() {
   const navItems: NavItem[] = [
     // 看板（v0.12 置顶）：系统评估首页——漏斗/趋势/产能/健康 一屏总览
     { to: '/dashboard', icon: 'whisper', label: t('nav.dashboard'), group: 'produce' },
-    // 生产
+    // 生产：图文工坊已并入执行页第四 tab；成本控制已并入设置；画布已并入素材页
     { to: '/execution', icon: 'console', label: t('nav.execution'), group: 'produce' },
-    // 图文工坊（超级 Markdown 模块 切片 D）：排版导出工作站
-    { to: '/mdstudio', icon: 'briefs', label: t('nav.mdstudio'), group: 'produce' },
     { to: '/plans', icon: 'plans', label: t('nav.plans'), group: 'produce' },
-    // 素材（唯一出口：下载/资源/文档）
+    // 素材（唯一出口：下载/资源/文档/画布）
     { to: '/assets', icon: 'box', label: t('nav.assets'), group: 'assets' },
-    // 画布（v0.8.8：低频工具——移至素材下方，与素材/资源同域）
-    { to: '/canvas', icon: 'canvas', label: t('nav.canvas'), group: 'assets' },
-    // 系统（v0.8.8：设置保持在最下方——低频配置域）
-    { to: '/cost', icon: 'tag', label: t('nav.cost'), group: 'system' },
+    // 系统（v0.8.8：设置保持在最下方——低频配置域，Sidebar 将其钉在底端）
     { to: '/config', icon: 'config', label: t('nav.config'), group: 'system' },
   ]
   const currentLabel = navItems.find((item) => item.to === location.pathname)?.label ?? ''
@@ -137,12 +129,12 @@ export function AppShell() {
                   也就是这条深链一直是坏的，书签进来看到的是 Studio。 */}
               <Route path="/queue" element={<Navigate to="/execution?mode=pipeline" replace />} />
               <Route path="/plans" element={<PlansPage />} />
-              <Route path="/mdstudio" element={<MdStudioPage />} />
+              <Route path="/mdstudio" element={<Navigate to="/execution?mode=mdstudio" replace />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/assets" element={<AssetsPage />} />
-              <Route path="/canvas" element={<CanvasPage />} />
+              <Route path="/canvas" element={<Navigate to="/assets?tab=canvas" replace />} />
               <Route path="/config" element={<SettingsPage />} />
-              <Route path="/cost" element={<CostPage />} />
+              <Route path="/cost" element={<Navigate to="/config?section=cost" replace />} />
               {/* v0.12：默认首页 = 看板（系统评估第一屏） */}
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

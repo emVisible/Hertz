@@ -16,6 +16,7 @@ import { AiSection } from './sections/AiSection'
 import { NormsSection } from './sections/NormsSection'
 import { GoalSection } from './sections/GoalSection'
 import { PipelineSection } from './sections/PipelineSection'
+import { CostPage } from '../cost/CostPage'
 import { SettingsNav, SETTINGS_SECTIONS, type SettingsSection, type SettingsSectionId } from './SettingsNav'
 import { buildOverrides } from '../../core/settingsOverrides'
 
@@ -335,6 +336,12 @@ export function SettingsPage() {
 
             {sectionId === 'ai' && (
               <AiSection form={form} set={set} />
+            )}
+
+            {sectionId === 'cost' && (
+              <section className="border border-border bg-surface-1/60 p-4">
+                <CostPage embedded />
+              </section>
             )}
 
             {sectionId === 'norms' && (
