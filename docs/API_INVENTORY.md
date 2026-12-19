@@ -34,7 +34,6 @@
 `GET /api/ai/templates`
 `GET /api/ai/trace`
 `POST /api/ai/tts/test`
-`GET /api/arbor/status`
 `GET /api/brief-groups`
 `POST /api/brief-groups`
 `DELETE /api/brief-groups/{group_id}`
@@ -52,7 +51,6 @@
 `POST /api/canvas/remix`
 `GET /api/canvas/wordbank`
 `POST /api/canvas/wordbank`
-`POST /api/capabilities/ai-text`
 `GET /api/channels`
 `POST /api/channels`
 `GET /api/channels/style-presets`
@@ -90,12 +88,6 @@
 `POST /api/download/tasks/{task_id}/retry`
 `POST /api/download/tasks/{task_id}/start`
 `GET /api/health`
-`GET /api/hub/apps`
-`POST /api/hub/apps/{name}/{action}`
-`GET /api/hub/audit`
-`GET /api/hub/pairings`
-`DELETE /api/hub/pairings/{app}`
-`POST /api/hub/pairings/{app}`
 `GET /api/layout`
 `POST /api/layout`
 `GET /api/layout/import/docs`

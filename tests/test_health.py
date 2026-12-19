@@ -92,38 +92,3 @@ async def test_validation_error_shapes_422(client: AsyncClient) -> None:
     body = resp.json()
     assert body["detail"] == "validation error"
     assert isinstance(body["errors"], list)
-
-
-@pytest.mark.asyncio
-async def test_arbor_status_contract(client: AsyncClient) -> None:
-    """Arborist 冻结契约（arborist 的 arbor-status 文档）：state + line，< 1KB。"""
-    resp = await client.get("/api/arbor/status")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["state"] in {"ok", "degraded", "error"}
-    assert isinstance(data["line"], str) and data["line"]
-    assert len(resp.content) < 1024
-
-
-@pytest.mark.asyncio
-async def test_arbor_status_maps_db_failure_to_error(client, monkeypatch) -> None:
-    """DB 挂了 → state=error（应用不可用）；单个非 DB 检查项坏 → degraded。"""
-    from backend.infrastructure.health import HealthReport
-    from backend.routers import health as health_router
-
-    async def fake_checks(*_a, **_k):
-        return HealthReport(
-            status="degraded",
-            checks={
-                "database": {"status": "error", "detail": "postgresql://secret@host/db"},
-                "tools": {"status": "ok"},
-                "disk": {"status": "ok"},
-            },
-        )
-
-    monkeypatch.setattr(health_router, "run_health_checks", fake_checks)
-    data = (await client.get("/api/arbor/status")).json()
-    assert data["state"] == "error"
-    assert "database" in data["line"]
-    # 状态行不得泄露异常详情（连接串等）
-    assert "secret" not in data["line"]

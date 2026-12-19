@@ -34,7 +34,6 @@ AI_MODULES = [
     "backend.ai.router",
     "backend.ai.registry",
     "backend.ai.ports",
-    "backend.ai.text",
     "backend.ai.providers.edge_tts",
     "backend.ai.providers.openai_compat",
 ]

@@ -9,14 +9,10 @@ Hertz = 本地优先的 AI 内容工作台。Electron 壳 + FastAPI 后端 + Rea
 
 ```
 backend/     FastAPI（Python 3.12，uv 管理，端口 8787）
-  backend/hub/      平台 Hub（只读消费 Arborist；**不许 import 业务模块**，见不变量 10）
 frontend/    React + Vite（端口 3000）
 packages/mdcore/  排版内核：markdown-it 管线、主题、微信/知乎/小红书产物层
 electron/    壳（开发态连 :8787；打包态拉起冻结后端 electron/backend-dist）
-arborist/    Arborist Lifecycle 源码：**独立 pnpm 项目、独立发布、独立门禁**（不在根 workspace）
-arborist/sdk/      平台契约最小 SDK（@arborist/sdk，零运行时依赖）；它的判据并进 arborist 的 vitest
-fixtures/    跨语言契约夹具（pytest 与 arborist 的 vitest 同时读，改形状两边都红）
-tests/       pytest（947）；packages 与 frontend 各有自己的 vitest
+tests/       pytest（870）；packages 与 frontend 各有自己的 vitest
 data/        用户数据（2.4GB，**别删、别提交**）
 ```
 
@@ -42,17 +38,6 @@ pnpm --filter @hertz/mdcore test                       # mdcore
 pnpm --filter hertz-frontend test                      # 前端
 ```
 
-**Arborist 是独立门禁**（不在根 workspace，`verify.sh` 不覆盖它）：
-
-```bash
-cd arborist && pnpm typecheck && pnpm test && pnpm build    # 首次先 --ignore-workspace 装依赖，见坑 14
-# pnpm test 同时跑 Lifecycle（tests/）与 SDK（sdk/tests/），合计 98 条
-```
-
-SDK 的消费方式是**三个垫片文件**（`arborist/src/shared/sdk.ts`、`frontend/src/core/arboristSdk.ts`、
-Axiforge 的 `apps/web/src/shared/platform/arboristSdk.ts`），不是包依赖——理由与代价见 D-237。
-别在别处再抄一条 `sdk/src` 路径，`arborist/tests/contract-fixture.test.ts` 会红。
-
 **改代码前先跑一遍相关的那一步**；提交前跑 `--quick`，发版前跑全量。
 
 ## 2. 不变量（破了就是 bug，不是风格问题）
@@ -68,10 +53,7 @@ Axiforge 的 `apps/web/src/shared/platform/arboristSdk.ts`），不是包依赖�
 | 7 | **判"内容变没变"要判内容**：缓存键是内容哈希时，任何"比数量/长度"的判同都是错的 | `mermaidCacheSignature` + `AsyncRenderWiring.test.tsx` 源码级守卫 |
 | 8 | **异步富集（Shiki / Mermaid）接同步渲染管线**：先出 hljs 产物再升级、失败保留旧产物且失败可见 | mdcore `theme/shiki.test.ts`、`theme/mermaid.test.ts` |
 | 9 | **机翻不许带解码退化循环**：字幕里出现「正在 正在 正在」是 ct2 解码退化，不是脏素材也不是清洗链拼接 | `tests/test_translate_engine.py`（13 条，五组变异） |
-| 10 | **平台 Hub 不许反向依赖内容业务**：`backend/hub/**` 不 import pipeline/monoline/采集/发布/领域模型/调度，也不 import `sqlalchemy`/`alembic`；业务模块不得 import `backend.hub` | `tests/test_platform_boundaries.py`（子解释器里装 import 阻断器再 import，带「阻断器真的拦得住」的对照组） |
-| 11 | **Hertz 通用 AI 适配器不许 import 内容业务**（M3 前置，D-238）：`backend/ai/**` 不 import `backend.pipeline` / `backend.monoline`（含函数内 lazy import）；内容增强经 `backend/ai/ports.py` 三个端口在组合根注入 | `tests/test_ai_layer_boundaries.py`（AST 扫全 import + 阻断器子解释器 + 组合根接线判据） |
-| 12 | **共享能力由提供方应用开公开契约，Hub 不代理执行**（M3，D-239）：`ai-text` 只传 messages→text（不带内容提示/人设/成本字段）；五类故障各有独立 `(status, reason)`；错误 detail 脱敏，密钥不进响应/日志/manifest/Hub 快照 | `tests/test_ai_text_capability.py`（16 条）+ `arborist/sdk/tests/ai-text-contract.test.ts` + `tests/test_hub_service.py` |
-| 13 | **Hub 写操作必须过配对 + allowlist + 审计 + CSRF**（M4，D-240）：动作 allowlist 是 `(executor, capability, action)`，当前只有 `(arborist, actions, open)`；未配对/错凭据 HTTP 401、未声明能力/动作零外呼；写端点必须带 `X-Hertz-Hub: 1` 且 Origin 可信；配对凭据 0600、对端只存哈希、不进日志/响应/manifest；审计只记摘要不记正文 | `tests/test_hub_authorization.py`（16 条）+ `tests/test_hub_client.py` + `arborist/tests/pairing.test.ts` / `httpapi.test.ts` + `HubPage.test.tsx` |
+| 10 | **Hertz 通用 AI 适配器不许 import 内容业务**（D-238）：`backend/ai/**` 不 import `backend.pipeline` / `backend.monoline`（含函数内 lazy import）；内容增强经 `backend/ai/ports.py` 三个端口在组合根注入 | `tests/test_ai_layer_boundaries.py`（AST 扫全 import + 阻断器子解释器 + 组合根接线判据） |
 
 ## 3. 已经踩过的坑（每条都有判据了，别踩回去）
 
@@ -88,7 +70,6 @@ Axiforge 的 `apps/web/src/shared/platform/arboristSdk.ts`），不是包依赖�
 11. **配置项写错地方会被静默忽略**：`asyncUtilTimeout` 是 **@testing-library** 的键，第一版误写进 `vite.config.ts` 的 `test` 里——不报错、不生效，超时照旧，于是"看起来改了但没用"。改超时配置时**必须用压测证明它生效了**（8 个 CPU burner 压着跑，之前必红之后必绿才算数）。
 12. **报「字幕有重复短语」先剥离定位，别先改清洗链**（判据：`tests/test_translate_engine.py`）：一层层剥——ASR 源文 → 引擎原始返回 → 清洗链，哪层第一次出现重复就修哪层。这次是 `translate_batch_local` 的**原始返回值**已经在复读，而 ct2 的默认参数本身就会退化（11 条源文 10 条超标，连正常句子也中），`max_decoding_length=256` 还会把长输出顶断在半句上。护栏修在引擎出口（两处调用路径一并覆盖），三层各有各的判据——见 D-234。
 13. **烧录字幕的缺陷画布上看不见，只有产物层看得见**（判据：`tests/test_producer_assemble.py` 含烧黑场像素级留白 + 非空自检；`tests/test_pipeline_governance.py` retranslate 交 `.srt` 断言）：libass 对**无空格中文不折行**（WrapStyle 0/1/2 实测同一张图），句块叠行、两端被裁；把 ASS 回喂 `srt_to_ass` 会被当 SRT 解析出 0 条 Dialogue、空壳覆写好字幕。折行做在生成侧、SRT 契约不许破——见 D-235。
-14. **在 `arborist/` 里跑 `pnpm install` 会装到 Hertz 工作区**（这条踩过）：根目录有 `pnpm-workspace.yaml`，pnpm 会一路向上找到它，把这次安装当成「装 Hertz 工作区」，于是 `arborist/node_modules` **一直是空的**，而报错形状是「vitest/tsc 找不到」——与真正的原因隔着两层。必须加 `--ignore-workspace`（外加 `ELECTRON_SKIP_BINARY_DOWNLOAD=1` 省掉 100MB+ 的 Electron 二进制，三件套用不到它）。
 
 ## 4. 别动
 

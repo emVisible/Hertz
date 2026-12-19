@@ -16,8 +16,6 @@
 
 ## 背景
 
-- 规格 M3 验收第一条是「Hertz 通用 AI 适配器不再 import Pipeline 或 Monoline」；
-  M3 本体（可选 AI 文本能力）未开始，但没有这条它的「抽适配器」无从谈起。
 - 现状三处反向依赖全都藏在函数体里（`router.py` 的 `_insight_suffix` / `title_and_tags`，
   `providers/kokoro.py` 的 `available/status/voices/synthesize`）。只扫模块顶层 import
   会全部漏掉——判据必须扫函数内 import，或者做运行时阻断。
@@ -65,5 +63,5 @@
 
 ## 相关
 
-- 总体规格：[`specs/2026-11-01-hertz-platform-refactor.md`](../specs/2026-11-01-hertz-platform-refactor.md)（§6.1 逐步进入平台、§7 M3）
-- M2 决策：[`D-237-sdk-boundary-and-source-consumption.md`](D-237-sdk-boundary-and-source-consumption.md)
+- 平台化（0.38–0.42）已于 2026-12-19 撤回（0.43.0）；本条与平台无关，保留——AI 层与内容业务的
+  解耦本身就是独立成立的架构纪律。

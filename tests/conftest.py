@@ -42,10 +42,6 @@ from httpx import ASGITransport, AsyncClient  # noqa: E402
 
 from backend.main import app  # noqa: E402
 
-# Hub 的 Arborist 替身（真 uvicorn）注册成插件：夹具只写一份，两边测试都能用，
-# 不必在每个文件里 import 一个「只为被 pytest 认领」的名字。
-pytest_plugins = ("hub_fakes",)
-
 
 def _prepare_database() -> None:
     """Create the test database if missing and rebuild the schema."""

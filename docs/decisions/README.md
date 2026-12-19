@@ -12,11 +12,7 @@
 | [D-233](D-233-media-stream-duration.md) | 容器时长取最长流（通常音频）——按时长算画面的事必须问**视频流** | `tests/test_producer_assemble.py` + `tests/test_media_stream_duration.py` | 2026-10-19 |
 | [D-234](D-234-translation-decode-loop.md) | 机翻的重复短语是**解码退化**不是脏数据；护栏放引擎出口，三层：参数 + 折叠 + 密度截断 | `tests/test_translate_engine.py` | 2026-10-25 |
 | [D-235](D-235-ass-wrap-and-srt-contract.md) | libass 不给无空格中文折行（句块叠行、两端被裁）；ASS 回喂 `srt_to_ass` 会静默擦掉字幕——预折行 + SRT 契约 | `tests/test_producer_assemble.py` + `tests/test_pipeline_governance.py` | 2026-10-25 |
-| [D-236](D-236-hub-is-a-control-plane.md) | 平台 Hub 是**控制面**不是运行时：只读消费 Arborist、四态判别联合、`arborist/` 独立门禁 | `tests/test_hub_*.py` + `tests/test_platform_boundaries.py` + `HubPage.test.tsx` | 2026-11-01 |
-| [D-237](D-237-sdk-boundary-and-source-consumption.md) | SDK **只放契约**（零依赖、不含 fetch）；三消费者各一个垫片；`[hertz]` 在**注册表**校验 | `arborist/sdk/tests/*` + `arborist/tests/contract-fixture.test.ts` + Axiforge `arboristBridge.test.ts` | 2026-11-01 |
 | [D-238](D-238-ai-layer-content-ports.md) | **AI 适配器不 import 内容业务**：洞察后缀/标题清洗/kokoro 三个端口由组合根注入；未注入=中性 | `tests/test_ai_layer_boundaries.py`（AST + import 阻断）+ `tests/test_ai_router.py` | 2026-12-16 |
-| [D-239](D-239-ai-text-capability-and-consumer-reality.md) | `ai-text` 能力由**提供方应用**开公开端点、Hub 不代理；五类故障各自 reason；Axiforge 支线因 ADR-031 不适用（M3 部分交付） | `tests/test_ai_text_capability.py` + SDK `ai-text-contract.test.ts` + 共享夹具 | 2026-12-16 |
-| [D-240](D-240-hub-write-actions-pairing-and-audit.md) | M4：写动作 allowlist `(arborist, actions, open)`、配对凭据（对端只存哈希）、审计摘要、撤销、CSRF/Origin 防线 | `tests/test_hub_authorization.py` + `tests/test_hub_client.py` + Arborist `pairing/httpapi` tests + HubPage | 2026-12-16 |
 | ~~D-001…D-230~~ | [`../archive/DECISIONS.md`](../archive/DECISIONS.md) | — | 2026-10-17 前 |
 
 ## 编号规则
@@ -88,39 +84,8 @@
 | D-235 | retranslate 改回预转 ASS 交 compose | 1 red |
 | D-235 | 硬断行只按换行分段（不认 `\N`） | 1 red |
 | D-235 | 超宽连写块不再硬切 | 1 red |
-| D-236 | Hub 客户端去掉 `X-Arbor` 请求头 | 6 red |
-| D-236 | Hub 映射透传 `icon` 与完整 `repoDir` | 2 red |
-| D-236 | Hub 删掉动作白名单判断 | 4 red |
-| D-236 | Hub 加一行 `from backend.pipeline import steps` | 1 red（import 阻断器） |
-| D-236 | Hub 客户端失败重试到 3 次 | 2 red |
-| D-236 | Hub 页不可达时渲染空列表 | 2 red |
-| D-236 | Hub 页吞掉派发失败（不 toast） | 1 red |
-| D-236 | `parseManifest` 拒绝 `[hertz]` 段 | 2 red（arborist） |
-| D-236 | 从 `zh.json` 删掉一个 reason 文案 | 1 red |
-| D-236 | Hub 客户端加一行 `import subprocess` | 1 red |
-| D-237 | `isCapabilityId` 退回 `v in CAPABILITIES`（预留→未知） | 1 red |
-| D-237 | SDK 里加一行 `import type { ReactNode } from 'react'` | 1 red |
-| D-237 | 注册表删掉 `[hertz]` 校验 | 1 red |
-| D-237 | Hub 给没有 `[hertz]` 的成员伪造 `["health"]` | 1 red |
-| D-237 | Axiforge 桥接失败后重试一次 | 1 red |
 | D-238 | `router.py` 顶层加 `from backend.monoline import display_text` | 2 red（静态 + 阻断） |
 | D-238 | 组合根不传 `tidy_title` 端口 | 1 red（接线判据） |
-| D-239 | 适配器把未配置落到通用执行失败 | 1 red |
-| D-239 | 删掉契约版本检查 | 2 red |
-| D-239 | 去掉超时上限（wait_for timeout=None） | 1 red |
-| D-239 | 错误 detail 不脱敏 | 1 red |
-| D-239 | SDK `CAPABILITIES` 删掉 `ai-text`（退回预留） | 2 red |
-| D-239 | SDK 把 `unavailable` 吞成 `error` | 2 red |
-| D-239 | 401/403 退回通用 RuntimeError | 1 red |
-| D-240 | `service.py` 删掉未配对拒绝 | 2 red |
-| D-240 | `service.py` 删掉 capability allowlist 检查 | 1 red |
-| D-240 | 把 `start`/`stop` 加进动作 allowlist | 4 red |
-| D-240 | 撤销只删本地、不通知对端 | 1 red |
-| D-240 | 删掉写端点 CSRF 自定义头校验 | 3 red |
-| D-240 | 停写审计 | 5 red |
-| D-240 | 配对列表回显凭据 | 2 red |
-| D-240 | Arborist `pairing.ts` 跳过凭据校验 | 4 red（Arborist） |
-| D-240 | SDK `CAPABILITIES` 删掉 `actions` | 1 red（SDK） |
 
 > compose 的判据曾写错过一版：量的是成片**视频流**长度，而缺陷撑长的是**音频**，
 > 于是变异打不红。改成量两条流**之差**才咬住——判据测错了东西等于没有判据。

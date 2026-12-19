@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator
 
 import httpx
 
-from backend.ai.types import ChatMessage, ProviderCredentialError
+from backend.ai.types import ChatMessage
 
 # 瞬时网关错误：ollama 过载/代理闪断时会吐这些，重试往往就好（幂等 POST）。
 _RETRYABLE_STATUS = {502, 503, 504}
@@ -92,12 +92,6 @@ class OpenAICompatProvider:
             except httpx.HTTPStatusError as exc:
                 last_error = exc
                 status = exc.response.status_code if exc.response is not None else None
-                # 凭据被拒（401/403）立刻抛类型化错误：重试同一个 key 没有意义，
-                # 能力层要靠它把「凭据错」与「模型挂了」分开展示。
-                if status in (401, 403):
-                    raise ProviderCredentialError(
-                        f"上游模型服务拒绝了凭据（HTTP {status}；模型 {payload.get('model', '')}）"
-                    ) from exc
                 # 已吐出 token 后再失败不能重放（会重复）——直接带 hint 抛出；
                 # 未出 token 的 502/503/504 才值得退避重试（ollama 瞬时过载/代理闪断）。
                 if yielded or status not in _RETRYABLE_STATUS or attempt >= self.max_retries:
@@ -153,10 +147,6 @@ class OpenAICompatProvider:
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code if exc.response is not None else None
-            if status in (401, 403):
-                raise ProviderCredentialError(
-                    f"上游模型服务拒绝了凭据（HTTP {status}；模型 {self.model}）"
-                ) from exc
             raise RuntimeError(
                 f"{_hint_for(str(self._client.base_url), self.model, status)} 原始错误：{exc}"
             ) from exc

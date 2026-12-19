@@ -30,9 +30,6 @@ CONVERGED = (
     "backend/infrastructure/hf.py",
     "backend/pipeline/download.py",
     "backend/download/engine.py",
-    # 平台 Hub 的回环客户端（v0.38.0）：它也必须走唯一作者，否则「Arborist 明明在跑、
-    # Hub 说不可达」会以同一种形状回来第二次
-    "backend/hub/client.py",
 )
 OWNER_API = ("client_kwargs", "system_prox")  # 后者同时覆盖 system_proxy 与 system_proxies
 

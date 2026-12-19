@@ -51,26 +51,3 @@ async def health() -> dict:
     data["started_at"] = _PROCESS_STARTED_AT
     data["pid"] = os.getpid()
     return data
-
-
-@router.get("/arbor/status")
-async def arbor_status() -> dict:
-    """Arborist 成员状态契约（arborist 的 `arbor-status.md`，即本端点）：应用自报健康。
-
-    `state` / `line` 是**冻结契约**（只加不改）。只有本地检查（DB ping / 已缓存的
-    工具探测 / 磁盘），不探网络、不进一步做 LLM 检查、无副作用；Arborist 每 10s 轮询
-    一次也不会改变这里的开销。
-
-    `line` 只写检查项**名字**，不带异常详情——DB 连接串之类不该出现在状态行里。
-    """
-    report = await run_health_checks()
-    database = report.checks.get("database", {})
-    problems = [
-        name for name, check in report.checks.items() if check.get("status") == "error"
-    ]
-    # DB 挂了 = 应用不可用（error）；其它检查项异常 = 还能用但降级（degraded）。
-    state = "error" if database.get("status") == "error" else ("degraded" if problems else "ok")
-    line = f"v{APP_VERSION} · 内容工作台"
-    if problems:
-        line += f" · 异常：{', '.join(problems)}"
-    return {"state": state, "line": line}

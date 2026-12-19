@@ -32,25 +32,13 @@ async function request<T>(path: string, init?: RequestInit, raw = false): Promis
 export const api = {
   get: <T>(path: string) => request<T>(path),
   getText: <T = string>(path: string) => request<T>(path, undefined, true),
-  post: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
-    request<T>(path, {
-      method: 'POST',
-      body: body === undefined ? undefined : JSON.stringify(body),
-      ...(headers ? { headers: { 'Content-Type': 'application/json', ...headers } } : {}),
-    }),
-  put: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
-    request<T>(path, {
-      method: 'PUT',
-      body: body === undefined ? undefined : JSON.stringify(body),
-      ...(headers ? { headers: { 'Content-Type': 'application/json', ...headers } } : {}),
-    }),
+  post: <T>(path: string, body?: unknown) =>
+    request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }),
+  put: <T>(path: string, body?: unknown) =>
+    request<T>(path, { method: 'PUT', body: body === undefined ? undefined : JSON.stringify(body) }),
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PATCH', body: body === undefined ? undefined : JSON.stringify(body) }),
-  delete: <T>(path: string, headers?: Record<string, string>) =>
-    request<T>(path, {
-      method: 'DELETE',
-      ...(headers ? { headers: { 'Content-Type': 'application/json', ...headers } } : {}),
-    }),
+  delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
   /** multipart 上传（文件/音色包等）：FormData 不设 Content-Type（边界由浏览器生成） */
   postForm: <T>(path: string, form: FormData, params?: Record<string, string>): Promise<T> => {
     const q = params ? `?${new URLSearchParams(params).toString()}` : ''

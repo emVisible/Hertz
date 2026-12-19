@@ -13,145 +13,18 @@
 
 （暂无）
 
-## [0.42.0] - 2026-12-19
+## [0.43.0] - 2026-12-19
 
-**M4（D-240）：Hub 写操作授权——配对凭据 + `(arborist, actions, open)` allowlist + 审计摘要 + 撤销 + CSRF 防线。**
+**撤除 Hertz 平台化（0.38.0–0.42.0），回到内容运营主线；保留 AI 层与内容域解耦（D-238）。**
 
-- Hub ↔ Arborist 首次配对：Hub 生成随机凭据（32 字节 urlsafe）→ Arborist `/api/pair` 只存
-  sha256 哈希（`~/.arborist/pairings.json` 0600）；Hub 存明文于
-  `<data_dir>/platform/pairings.json`（目录 0700 / 文件 0600）；API 永不回显凭据
-- 动作 allowlist 三元组 `(executor app, capability, action)`，当前唯一项
-  `(arborist, actions, open)`；SDK 接受 `actions` 能力 v1，Arborist 自身 manifest 声明它；
-  Hub 每次动作前读新鲜快照校验声明（未声明 `capability_not_declared` 零外呼）
-- 鉴权分层语义：本地未配对 → HTTP 401 `pairing_missing`（零外呼）；对端拒绝凭据 → HTTP 401
-  `pairing_invalid`（动作只打一次）；写端点缺 `X-Hertz-Hub: 1` 或外源 Origin → HTTP 403
-  `request_forbidden`；未声明动作/能力仍 200+body（契约范围问题）
-- 撤销 `DELETE /api/hub/pairings/arborist` 先让对端删哈希再删本地；对端不可达保留本地并回 503
-- 审计：`<data_dir>/platform/audit.jsonl`（0600）每次动作尝试一行
-  `{ts, source, target, action, status, reason?, executor?}`，不含请求体/凭据/路径；
-  `GET /api/hub/audit?limit=` 读回摘要
-- Arborist 写动作要求 `X-Pair-Client` / `X-Pair-Credential`（`X-Arbor: 1` 仍作 CSRF 防线）；
-  自身门户用每启动注入 HTML 的内存同源令牌，不持有 Hub 凭据；只读 `/api/apps` 不受影响
-- 前端：Hub 页新增配对状态条（配对/撤销）、`hubApi` 写操作统一带 CSRF 头、
-  401/403 错误按 reason 码提示（配对内容见 `docs/HUB.md` §3.4）
-- 新增判据：backend +19（`test_hub_authorization.py` 16 + `test_hub_client.py` 3）、
-  Arborist +9（`pairing.test.ts` 5 + `httpapi.test.ts` 3 + 契约 1）、SDK +1、前端 +4；
-  成对变异 9 组全红（D-240）
-- **发版修复**：`hertz.spec` 的 hiddenimports 还写着 M3 前置前的旧路径
-  `backend.ai.providers.kokoro`（已迁至 `backend.monoline.kokoro_provider`）——PyInstaller 对找不到的
-  hidden import 只打 ERROR 仍构建成功，固化包切 Kokoro 才 ImportError。已更正，并新增
-  `tests/test_packaging_hygiene.py::test_spec_hiddenimports_point_at_real_modules`（spec 里登记的
-  每个 `backend.*` 模块必须可解析）
-- **范围**：只授权已证明的 `open`（者 Arborist 既有受控动作），不给目标应用新增动作端点；
-  配对初始化无交互确认 UI（回环 + `X-Arbor` + 冲突保护）
-
-## [0.41.0] - 2026-12-16
-
-**M3 部分交付（D-239）：第一个共享能力 `ai-text` v1（提供方 + 契约 + SDK 解析器）；
-Axiforge 消费方支线因它自己的 ADR-031 不适用。**
-
-- 新增 `POST /api/capabilities/ai-text`：messages → text（内容无关）。`TaskRouter.generate_text`
-  只走通用 `_collect` 路径，不拼人设/洞察/内容提示；成本仍记 Hertz 自己的 `ai_calls`
-  （caller=`capability:ai-text`）；响应带真实来源 `provider` / `model`
-- 线格式四态 + 五类故障各自 reason：未配置（unavailable）/ 超时 / 凭据错误 / 契约不兼容 /
-  业务执行失败；另有 invalid_request 与客户端侧 malformed_response / unreachable。HTTP 永远 200
-- 类型化 `ProviderNotConfiguredError` / `ProviderCredentialError`（OpenAI 兼容 provider 对
-  401/403 立即抛凭据错误）；适配器用 `asyncio.wait_for` 强制超时；错误 detail 抹掉
-  Bearer / sk- / api_key= / URL 内嵌凭据并截断——密钥不进响应/日志/manifest/Hub 快照
-- SDK：`CAPABILITIES` 接受 `ai-text` v1；新增无传输的 `parseAiTextResponse` 与契约类型；
-  共享夹具 `fixtures/platform/ai-text-examples.json` 被 pytest 与 SDK vitest 同读
-- Hertz `app.toml` 声明 `["health", "ai-text"]`；`/hub` 能力徽标补 `ai-text` 中英文案；
-  Hub 夹具的 hertz 成员补 `[hertz]` 段 + 密钥字段不转发判据
-- **偏离（必须记）**：Axiforge 于 2026-11-25 采纳 ADR-031「工作台不接 AI」，删除
-  `draftDeps` / `localLlm` / 后端 LLM 路由；M3 面向 Axiforge 的两条验收不适用、未实现，
-  不宣称 M3 全量通过。契约与现状见 `docs/CAPABILITIES.md`
-- 新增判据：backend 17 条（`test_ai_text_capability.py` 16 + Hub 密钥 1）+ SDK 18 条；
-  成对变异 7 组全红（D-239）
-
-## [0.40.0] - 2026-12-16
-
-**M3 前置（D-238）：AI 适配器与内容业务解耦；Hertz 作为第一个成员自报健康。**
-
-- `backend/ai/**` 不再 import `backend.pipeline` / `backend.monoline`：洞察后缀、标题清洗、
-  kokoro 连接器三个端口从 `backend/ai/ports.py` 注入，组合根（`ServiceRegistry.initialize`）接线
-- `KokoroProvider` 移入 `backend/monoline/kokoro_provider.py`（monoline 融合域）；TaskRouter
-  的 TTS 分派改为 `tts_providers` 注册表，未知协议显式报错而不是静默落到 `edge_tts`
-- 判据 4 条：AST 扫 `backend/ai` 含函数内 import + import 阻断器子解释器 + 组合根接线断言 +
-  未注入端口的中性默认；变异 2 组全红（D-238）
-- 新增 `GET /api/arbor/status`（Arborist 状态契约：`state`/`line`，本地检查、不探网络、<1KB，
-  DB 故障映射 `error`、其余检查项异常映射 `degraded`）；Hertz 自己的 `app.toml` 补
-  `[hertz] contract = 1 / capabilities = ["health"]`——第一个成员首次真正声明能力
-
-## [0.39.0] - 2026-11-01
-
-**平台化第二期（M2）：最小 SDK + `[hertz]` 段落地 + Axiforge 接入。契约从「夹具」变成「可校验」。**
-
-- 新增 `arborist/sdk`（`@arborist/sdk`）：词汇表、四态 `CapabilityResult`、契约协商、manifest
-  校验器。**零运行时依赖**，不含 fetch/fs/child_process——传输归应用自己选（D-237）
-- `[hertz]` 段有了语义：`contract`（整数、只增不改）、`entry`（应用内绝对路径）、`capabilities`
-  （只接受 `health`/`deep-link`；`notify`/`files`/`ai-text` 是预留，用专门原因码拒绝）
-- 注册表**解析时**就校验：坏清单变成解析错误（错误串带 `app=` 与 `capability=`），
-  不再等到有人打开 Hub 才发现；解析结果随 `AppView.hertz` 走到 Hub，`/hub` 页显示能力徽标
-- Axiforge 首次接入：仓根 `app.toml` + 可选桥接（声明身份/入口/能力；导入无 I/O、
-  一次调用一次请求、探测失败不影响核心创作与 `.axsp` 往返）
-- 旧 manifest 一律照旧工作：没有 `[hertz]` 段是**合法状态**，只登记不增强
-
-### 平台：最小 SDK（M2）
-
-- `arborist/sdk/src/`：`contract.ts`（词汇表 + 四态 + 协商）、`validate.ts`（校验器，读与判分离）、
-  `index.ts`（唯一出口）。`package.json` 无 `dependencies`、无 `peerDependencies`
-- 判据 21 条：`dependency-guard`（依赖为空、源码只许相对 import、无 fetch/fs）、
-  `manifest-validate`（旧清单合法、未知/预留能力、深链入口、契约更新、坏形状不抛异常）
-- 三个消费者各一个垫片接源码（`arborist/src/shared/sdk.ts`、`frontend/src/core/arboristSdk.ts`、
-  Axiforge `apps/web/src/shared/platform/arboristSdk.ts`）——为什么不走包依赖见 D-237
-- `arborist/vitest.config.ts` 把 `sdk/tests` 并入同一条门禁：`pnpm test` 跑 69 条
-  （Lifecycle 48 + SDK 21），避免 SDK 以「这次没动它」为由被跳过
-
-### 平台：`[hertz]` 段与 Axiforge 桥接（M2）
-
-- 注册表：`parseManifest` 调 `validateHertzSection` + `readHertzSection`；`AppView` 增加可选
-  `hertz`（只加不改，旧成员的该字段是 `undefined`）
-- Hub：`/api/hub/apps` 转发 `capabilities` 与 `entry`，但只做形状约束（字符串、≤8 项、≤40 字符、
-  路由必须以 `/` 开头）——能力词表不在 Python 侧再抄一份
-- Axiforge：`app.toml`（`com.axiforge.desktop`、`/studio/projects`）+ `arboristBridge.ts`
-  （`probeHub` 单次 800ms 探测、四态返回、永不抛）+ 10 条判据（导入无 I/O、不重试、
-  两种 Hub 状态下规则引擎产出逐字节一致）
-- 成对变异 5 组全红（预留能力判成未知 / SDK 引 react / 注册表跳过校验 / 伪造默认能力 / 桥接重试）
-
-## [0.38.0] - 2026-11-01
-
-**平台化第一期（M0+M1）：Hub 是控制面，不是运行时；Arborist 源码进仓但独立发布。**
-
-- 新增 `backend/hub/`（contract / client / service）与 `/api/hub/apps`、
-  `/api/hub/apps/{name}/{action}` 两个端点：只读消费 Arborist、只派发 `open`、四态判别联合
-- 新增 `/hub` 页面与导航项：成员、状态、入口、未注册计数；**读不到就说读不到**，不渲染空列表
-- 平台边界从注释变成判据：`backend/hub/**` 在装好 import 阻断器的子解释器里 import，
-  碰任何业务模块就 ImportError（含 `sqlalchemy`/`alembic`）
-- `arborist/` 落库 + 三方共享契约夹具 `fixtures/platform/`（旧 manifest、带 `[hertz]` 的 manifest、
-  `/api/apps` 快照）；Arborist 不并入根 pnpm workspace，作为独立门禁
-- 版本 0.37.0 → 0.38.0（六处对齐）；`docs/API_INVENTORY.md` 重生成（顺带修回一处手工追加导致的乱序）
-
-### 平台：Hertz Hub 接入 Arborist（M1）
-
-- 后端 `backend/hub/`：`contract.py`（四态 + 11 个 reason 码 + 动作白名单）、
-  `client.py`（只连回环、带 `X-Arbor`、**一次调用一次请求**、失败一律收敛成结果不抛异常）、
-  `service.py`（映射 Arborist 的 `ListResult`，裁掉绝对路径与 icon，单条坏成员只降级）。
-- 前端 `pages/hub/`：三种状态各有各的呈现——能读到、读到一部分（点出解析失败的清单）、
-  读不到（说明原因并声明内容功能不受影响）。`unavailable` 不许被画成空列表。
-- 配置 `hub_enabled` / `hub_arborist_url` / `hub_timeout_ms` / `hub_self_app`；默认值对齐
-  `~/.arborist/config.toml` 的 8790。写能力的配对与审计属 M4，本次**不开口子**。
-- 判据 49 条（backend 37 / frontend 8 / arborist 4），成对变异 10 组全红。
-  取舍与代价见 D-236，契约与边界见 `docs/HUB.md`。
-
-### 平台：依赖禁令、共享契约夹具与独立门禁（M0）
-
-- 依赖方向做成可执行判据：`tests/test_platform_boundaries.py` 在子解释器里装 import 阻断器后
-  import `backend.hub`，并带对照组（`backend.pipeline` 必须导不进来）——空结果≠不存在。
-- 夹具 `fixtures/platform/`：`arbor-apps.json` 被 pytest 与 arborist 的 vitest **同时**读取，
-  谁改形状另一侧立刻红；`app-legacy.toml` / `app-with-hertz.toml` 钉住「旧清单继续可解析」。
-- Arborist 门禁独立：`ELECTRON_SKIP_BINARY_DOWNLOAD=1 pnpm install --ignore-workspace`
-  后跑 `typecheck && test && build`（44 条测试）。`--ignore-workspace` 不能省——根目录有
-  `pnpm-workspace.yaml`，pnpm 会一路向上找到它，把这次安装当成「装 Hertz 工作区」。
+- 平台化整条线撤回：Hertz 不再内嵌 Hub（`backend/hub`、`/api/hub`、`/hub` 页面、配对/审计/CSRF/写授权）、
+  不再提供 `ai-text` 共享能力与 `/api/arbor/status`、不再携带 `arborist/` 源码副本与 `@arborist/sdk`、
+  不再声明 `[hertz]` 清单段。能力 hub 已由 Arborist 自己的 MCP hub（v0.10，`[hub]` 段 + 数据面）接管
+- 同时移除平台化期间新增的文档（HUB.md / CAPABILITIES.md / 平台化规格 / D-236、D-237、D-239、D-240）
+- 保留 D-238：`backend/ai/**` 与内容业务解耦（`ports.py` 三个端口在组合根注入；
+  `KokoroProvider` 在 `backend/monoline/kokoro_provider.py`）；`hertz.spec` hiddenimports 用新路径
+- 仍包含此前未发布的字幕修复（ASS 预折行 / retranslate 交 SRT）与机翻复读护栏校准
+- 版本 0.42.0 → 0.43.0（六处对齐）；`app.toml` 去掉 `[hertz]` 段（Arborist 新版不认它）
 
 ### 机翻复读护栏二轮校准——判据上线当场抓出自己的 typo，阈值夹缝重测
 

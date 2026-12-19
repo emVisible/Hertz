@@ -5,61 +5,37 @@
 
 ## 版本
 
-- 当前版本：**0.42.0** · tag **`v0.42.0` 已打**（2026-12-19，`release-check.sh` 全 PASS；0.38.0 = M1、
-  0.39.0 = M2、0.40.0 = M3 前置 + Hertz 健康契约、0.41.0 = M3 提供方 `ai-text`、0.42.0 = M4 写操作授权；
-  均已合入 `main` 并推送）。
-  六处一致：`backend/config.py:APP_VERSION`、`pyproject.toml`、`package.json`、
+- 当前版本：**0.43.0** · tag `v0.43.0`（2026-12-19，发版门禁全 PASS）。六处一致：
+  `backend/config.py:APP_VERSION`、`pyproject.toml`、`package.json`、
   `frontend/package.json`、`electron/package.json`（`test_version_drift.py` 守这五处）
   + `uv.lock` 项目自身那条（靠 `uv sync`）
-- 上一个已发版：0.37.0（tag `v0.37.0`，2026-10-18）；0.38.0–0.41.0 未单独打 tag，随 0.42.0 一起发
+- 发版门禁：`scripts/release-check.sh` **PASS**（源码 9 步 → 重建固化包 → 产物级门禁）
+- `[Unreleased]` 已重开为空
+- 上一个已发版：0.37.0（tag `v0.37.0`，2026-10-18）
+- **已撤回**：0.38.0–0.42.0 是「Hertz 平台化」试验（Hub / SDK / ai-text / 配对审计），2026-12-19 全部撤除
+  （0.43.0）。能力 hub 已由 Arborist 自己的 MCP hub（v0.10）接管；Hertz 专注内容运营。tag `v0.42.0` 仍在，作历史记录
 - 恢复点 tag：`pre-docs-shuffle-2026-10-17`（文档治理前的 `5201377`）
 
 ## 当前阶段
 
-**平台化 M4（0.42.0）已交付：Hub 写操作授权——配对凭据 + `(arborist, actions, open)` allowlist +
-审计摘要 + 撤销 + CSRF/Origin 防线（D-240）；只授权已证明的 `open`，经 Arborist 既有受控动作端点。**
-M3 提供方 `ai-text` 已交付（0.41.0），但 Axiforge 消费方支线因它自己的 ADR-031（不接 AI）不适用、
-未实现（D-239），不宣称 M3 全量验收。总体方案见
-[`docs/specs/2026-11-01-hertz-platform-refactor.md`](docs/specs/2026-11-01-hertz-platform-refactor.md)；
-Hub 的边界见 [`docs/HUB.md`](docs/HUB.md)，能力契约见 [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md)，
-取舍见 [`docs/decisions/D-239-ai-text-capability-and-consumer-reality.md`](docs/decisions/D-239-ai-text-capability-and-consumer-reality.md)
-与 [`docs/decisions/D-240-hub-write-actions-pairing-and-audit.md`](docs/decisions/D-240-hub-write-actions-pairing-and-audit.md)。
+**0.43.0 已发布：撤除平台化，Hertz 回到内容运营主线。** 0.37.0 之后的内容侧交付照常保留
+（字幕 ASS 预折行 / retranslate 交 SRT / 机翻复读护栏校准）；平台化期间唯一保留的架构改良是
+D-238：`backend/ai/**` 与内容业务解耦（端口注入）。
 
-已落地：`arborist/` 源码进仓（基线 `820d79b`，**独立 pnpm 项目 + 独立门禁**）、
-`backend/hub/` + `/api/hub` 两个端点、`/hub` 页面、依赖禁令的行为级判据、
-跨语言契约夹具 `fixtures/platform/`、**最小 SDK `@arborist/sdk`**、`[hertz]` 段的真实语义
-（注册表解析时校验 + 随 `AppView` 走到 Hub 显示能力徽标）、**Axiforge 首次接入**（`app.toml`
-+ 可选桥接）、**共享能力 `ai-text` v1**（`POST /api/capabilities/ai-text` 四态结果 + 五类故障
-各自 reason；SDK `parseAiTextResponse`；消息原样转发的 `TaskRouter.generate_text`）、
-**Hub 写操作授权**（`/api/hub/pairings` 配对/撤销 + `GET /api/hub/audit` 审计摘要；Arborist
-`X-Pair-*` 凭据校验与哈希存储；Hub 页配对条与 CSRF 头）。
+**下一阶段待点单（内容运营相关）**：情感垂类供给链修复（正文回填 / Reddit OAuth / 评分有效性）、
+栏目化运营与数据飞轮、发布策略、monoline 编辑卡顿、MD Studio 候选下一步；Electron 大版本升级
+仍是唯一高危待办。
 
-**M3 前置（0.40.0）**：`backend/ai/**` 不再 import `backend.pipeline` / `backend.monoline`
-（洞察后缀 / 标题清洗 / kokoro 连接器三个端口在组合根注入，D-238）；Hertz 自己的 `app.toml` 补上
-`[hertz] contract = 1 / capabilities = ["health", "ai-text"]`，后端有 `/api/arbor/status` 与
-`/api/capabilities/ai-text`。
-
-**M3 消费方验收的缺口**：Axiforge 于 2026-11-25 采纳 ADR-031「工作台不接 AI」，删除了
-`draftDeps` / `localLlm` 与后端 LLM 路由；不强行恢复 AI，能力调用链待真实消费者出现再验证。
-
-**M4 范围边界**：目前 allowlist 只有 `(arborist, actions, open)`——动作经 Arborist 既有受控
-动作端点执行（spec §5.3.6），没有给任何目标应用新增动作端点/新动作（`start`/`stop` 仍拒绝）；
-配对初始化无交互确认 UI（回环 + `X-Arbor` + 同 client 冲突保护）。
-
-**下一步不是默认开工**：M5 要求先有两个真实消费者可运行（当前 `ai-text` 仍无消费者），
-M6 要求至少一个高频跨应用工作流；都等真实需求/主人点单。活跃主线：`main`。
-Electron 大版本升级仍是独立高危待办。
+活跃分支：`main`。
 
 ## 最近变更
 
 | 提交 | 变了什么 |
 |---|---|
-| **本轮** | **发版收口（0.42.0，tag `v0.42.0`）**：`release-check.sh` 全 PASS（verify 9 步含 18 张排版基线 + PyInstaller 固化 927M + 产物级门禁）；修 `hertz.spec` 旧 kokoro hidden import（M3 前置搬迁后遗漏）+ spec 卫生判据 |
-| `53b3cab` | **M4（0.42.0）**：写操作授权——Hub↔Arborist 配对凭据（对端只存哈希、文件 0600）、`(arborist, actions, open)` allowlist（SDK 接受 `actions` 能力）、审计 JSONL 摘要、撤销（对端不可达保留本地 503）、写端点 CSRF/Origin 防线与跨源预检；Hub 页配对条 + 401 提示；变异 9 组全红（D-240） |
-| `575e5f7` | **M3 部分交付（0.41.0）**：共享能力 `ai-text` v1 提供方端点 + 内容无关适配器 + 四态/五类故障 reason + 错误脱敏 + SDK `parseAiTextResponse` + 共享夹具 + Hertz `[hertz]` 声明 `ai-text`；变异 7 组全红（D-239）。**Axiforge 支线因 ADR-031 不适用，未实现** |
-| `50aa0ec` | **M3 前置 + Hertz 自报健康（0.40.0）**：`backend/ai` 与内容业务解耦（端口注入，D-238，判据 4 条）；`/api/arbor/status` 契约 + Hertz `app.toml` 声明 `health` |
-| `f21e7d7` | **平台化 M2**（已合 main）：`arborist/sdk`（零依赖契约 + 校验器，21 条判据）、`[hertz]` 段落地（注册表解析时校验、`AppView.hertz`、Hub 显示能力徽标）、Axiforge 的 `app.toml` + 可选桥接（10 条判据，导入无 I/O、不重试、两态核心创作一致）；变异 5 组全红（D-237）。版本 0.39.0 |
-| `9aa2202` | **平台化 M0+M1**：Hub 只读接入 Arborist（`/api/hub` + `/hub` 页）、`arborist/` 进仓但独立发布与独立门禁、依赖禁令做成 import 阻断判据、契约夹具三方共享；判据 47 条、成对变异 8 组全红（D-236）。版本 0.38.0 |
+| **本轮** | **0.43.0 撤除平台化**：Hertz 不再做 Hub/SDK/ai-text/配对审计（`backend/hub`、`/api/hub`、`/hub` 页、`arborist/` 副本、`[hertz]` 清单段全删，能力 hub 归 Arborist MCP v0.10 接管）；保留 D-238（AI 层端口解耦）；补回 `hertz.spec` hiddenimports 新路径与 spec 卫生判据 |
+| `1bee6a2` | 0.42.0 发版收口（现已随平台化撤除；spec 修复被保留） |
+| `53b3cab`…`9aa2202` | 平台化 M0–M4（0.38–0.42，已于 0.43.0 撤回）：Hub 只读/配对审计、SDK、`[hertz]` 段、`ai-text`、Axiforge 桥接 |
+| `f6cbaf9` | 字幕堆叠/越界与零字幕修复——ASS 预折行 + retranslate 交 SRT（D-235） |
 | `72a551f`…`7313b00` | **仓库清偿批次**（6 提交，三路审计驱动）：P0 卫生清偿（说谎注释/死代码/mdcore 出口收窄/测试 4 删 2 放松）→ monoline ffmpeg 样板收敛 + concat 下沉 → registry tick 合并 → MD_STUDIO.md 叙事压缩（524→477 行）→ **pytest 全量 256s→120s**（字体子集替身 + ffmpeg marker 快速档 96s） |
 | `7d33b3d` | 字幕重复短语是 ct2 解码退化——参数+折叠+密度三层护栏（D-234） |
 | `0.37.0` | **发版**：六处版本对齐、CHANGELOG 收口、产物级门禁 `release-check.sh` 全绿 |
@@ -73,21 +49,12 @@ Electron 大版本升级仍是独立高危待办。
 
 ## 门禁现状
 
-`bash scripts/release-check.sh`（2026-12-19，0.42.0 发版）：**PASS**（源码 9 步 → 重建固化包 → 产物级门禁）。
+`bash scripts/verify.sh --quick`（2026-12-19，0.43.0 撤平台化后）：**ALL GATES PASSED**
 
-- verify 9 步：文档链接 → ruff → pytest **948** → mdcore tsc → mdcore **441** → 前端 tsc →
-  前端 vitest **392/392** → 前端 build → 排版基线 **18 张**，全绿
-- `build-backend.sh`：PyInstaller onedir 固化后端 **927M**，成功
-- `sim-newmachine.sh`：新库首启 / 迁移终点 / schema / health / API / 转写 502 / 进程守卫全绿，
-  产物回读版本 **0.42.0**，`SIM_RESULT: PASS`
-- Arborist 独立门禁：`typecheck` / `test`（**98 条** = Lifecycle 58 + SDK 40）/ `build` **全绿**
-- SDK 独立门禁：**40 条**全绿
-- Axiforge（另一仓）：`apps/web/src/shared/platform` 10 条仍绿（不接 `ai-text`）
-
-环境备注：本机 safe-delete 守卫在清空 >50 个文件的旧产物目录时会拦截（vite 清 `frontend/dist`、
-PyInstaller 清 `electron/backend-dist/hertz-backend`）——把旧目录移走/清空后再跑即过，与代码无关。
-
-日常快速迭代：`uv run pytest -m "not ffmpeg" -q`（真 ffmpeg 家族分层）。
+- 文档链接 → ruff → pytest **870（1 分 59 秒）** → mdcore tsc → mdcore **441** → 前端 tsc →
+  前端 vitest **379/379** → 前端 build（13s）；排版基线 18 张 `--quick` 跳过
+- 发版门禁 `scripts/release-check.sh`：**PASS**（源码 9 步含 18 张排版基线 → PyInstaller 固化 → 产物级门禁）
+- 日常快速迭代：`uv run pytest -m "not ffmpeg" -q`（真 ffmpeg 家族分层）
 
 ## 已知风险
 
@@ -99,14 +66,10 @@ PyInstaller 清 `electron/backend-dist/hertz-backend`）——把旧目录移走
 | 素材「音频比画面长」 | **全族已修**（assemble/cover/phash/compose 四处）。素材侧仍会产生这种文件，现在它只会让成片变短，不会再变成黑屏、黑封面或丢哈希 | `backend/pipeline/producers/assemble.py` 与 `CHANGELOG` |
 | 机翻字幕重复短语 | **已修**（解码参数 + 折叠 + 密度截断三层，D-234）。**已产出的坏字幕不会自愈**——重跑该条 `retranslate` 才换新；阈值 0.35 依赖当前模型分布，换模型须重测两族密度 | `tests/test_translate_engine.py`（13 条，五组变异） |
 | 旧日志 `logs/`（15MB） | **已清理**（09:51 后停写、0 跟踪文件） | 日志改道 `data/logs/`；`mdsea/` 48MB 参考材料已移出仓库到 `~/Code/_refs/` |
-| 平台化到 M4 | **能力与验收边界**：写动作仍只有 `open` 一个（经 Arborist 既有受控动作）；没有目标应用自己的动作端点/新动作；`ai-text` 只有提供方与契约，**没有真实消费者**（Axiforge 按 ADR-031 不接 AI，M3 消费方验收不适用）；配对初始化无交互确认 UI（本地回环信任级）；没有跨应用联动 | `docs/HUB.md` §7、`docs/CAPABILITIES.md` §4、D-236/D-237/D-238/D-239/D-240 |
-| Arborist 依赖装不进根 workspace | **已知代价**：`arborist/` 是独立 pnpm 项目，`verify.sh` 不覆盖它；换机器验收要单独跑三件套（`--ignore-workspace`，踩坑记录在 `AGENTS.md` §3.14） | D-236「代价」 |
 
 ## 待办（谁手里）
 
 **你（需要人工）**
-- 走一遍 `/hub` 页的观感：Arborist 开着（有成员、有降级、有能力徽标）与关掉（不可达）两种状态——
-  自动化只证了「三态说得清」，排版与密度只有人眼能确认
 - 走一遍 `docs/MD_STUDIO_TEST_SHEET.md`，重点是微信/知乎粘贴观感与四个导出按钮
 - 注册 Reddit OAuth 凭证并填进设置页——情感文字产线可能是它的先决条件
   （`docs/ROADMAP.md`「已知缺口」有量化依据：全库 selftext 0/5281 非空）
@@ -114,16 +77,14 @@ PyInstaller 清 `electron/backend-dist/hertz-backend`）——把旧目录移走
 - 合规词表调校（`packages/mdcore/src/compliance/wordlists.ts`，红线是主编口径）
 
 **我（等点单）**
-- **M5 模板（未开工，有前置）**——spec 要求前四阶段先证明两个真实应用可运行；当前 `ai-text` 无消费者、M4 只有 `open`；等真实需求/主人点单
-- **给 `ai-text` 找真实消费者**——M3 的提供方与契约已就绪，但调用链只有自测；要么新应用，要么 Axiforge 另立新 ADR（D-239）
-- **monoline 编辑卡顿（产品侧）**：每编辑一拍触发 17.8MB VF 字体真子集化，实测 4.8s 纯 CPU/次——测试侧已替身，产品侧待修（字形集缓存/静态实例化，见 CHANGELOG 2026-10-25 条目）
+- **内容运营主线**：情感垂类供给链修复（正文回填 `backfill-selftext.py` 需能出网的机器、评分有效性验证）、
+  栏目化运营 / 发布策略 / 数据飞轮、半自动内容生产
+- **monoline 编辑卡顿（产品侧）**：每编辑一拍触发 17.8MB VF 字体真子集化，实测 4.8s 纯 CPU/次——测试侧已替身，产品侧待修
 - **PlansPage 状态重组（37 个平行 useState → 按 8 实体对象化）**：页面零测试护栏，动前先补最小行为测试
 - Electron 37 → 41+ 升级（壳 + 打包 + 全回归）——高危待办
-- 正文回填 `backfill-selftext.py`：就绪但要一台能出网的机器（reddit 全域 000）
 - MD Studio 候选下一步：图床、掘金/头条、反向导入（排序见 `docs/MD_STUDIO_UPDATE_PLAN.md` §5）
 
 ## 规模数字（改动后应重新核对）
 
-跟踪文件 **959**（含 app.toml）· 顶层目录 12（`arborist/` `fixtures/`）· 根级 md 5 ·
-pytest **948** · mdcore **441** · 前端 **392** · Arborist/SDK 合计 **98**（Lifecycle 58 + SDK 40）· Axiforge 桥接 **10** ·
-排版基线 18 张 · 门禁 9 步 + Arborist 独立门禁 3 步 + SDK 1 步
+跟踪文件 **855**（含 app.toml）· docs 40 · 顶层目录 10 · 根级 md 5 · pytest **870** · mdcore **441** ·
+前端 **379** · 排版基线 18 张 · 门禁 9 步
