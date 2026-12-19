@@ -12,7 +12,7 @@ backend/     FastAPI（Python 3.12，uv 管理，端口 8787）
 frontend/    React + Vite（端口 3000）
 packages/mdcore/  排版内核：markdown-it 管线、主题、微信/知乎/小红书产物层
 electron/    壳（开发态连 :8787；打包态拉起冻结后端 electron/backend-dist）
-tests/       pytest（876）；packages 与 frontend 各有自己的 vitest
+tests/       pytest（879）；packages 与 frontend 各有自己的 vitest
 data/        用户数据（2.4GB，**别删、别提交**）
 ```
 
@@ -54,6 +54,7 @@ pnpm --filter hertz-frontend test                      # 前端
 | 8 | **异步富集（Shiki / Mermaid）接同步渲染管线**：先出 hljs 产物再升级、失败保留旧产物且失败可见 | mdcore `theme/shiki.test.ts`、`theme/mermaid.test.ts` |
 | 9 | **机翻不许带解码退化循环**：字幕里出现「正在 正在 正在」是 ct2 解码退化，不是脏素材也不是清洗链拼接 | `tests/test_translate_engine.py`（13 条，五组变异） |
 | 10 | **Hertz 通用 AI 适配器不许 import 内容业务**（D-238）：`backend/ai/**` 不 import `backend.pipeline` / `backend.monoline`（含函数内 lazy import）；内容增强经 `backend/ai/ports.py` 三个端口在组合根注入 | `tests/test_ai_layer_boundaries.py`（AST 扫全 import + 阻断器子解释器 + 组合根接线判据） |
+| 11 | **能力清单是对外契约与定位边界**：根目录 `capabilities.toml` 只声明保留的核心能力（素材 / Studio 内容编排 / 图文排版 / AI 底座），不声明退役方向（采集/视频工厂/策略）；每条 `entry.api` 必须对应真实路由、docs 必须存在 | `tests/test_capabilities_manifest.py`（Arborist 契约 schema + 路由对照 + 退役关键词） |
 
 ## 3. 已经踩过的坑（每条都有判据了，别踩回去）
 

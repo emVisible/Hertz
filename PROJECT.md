@@ -22,6 +22,11 @@
 （字幕 ASS 预折行 / retranslate 交 SRT / 机翻复读护栏校准）；平台化期间唯一保留的架构改良是
 D-238：`backend/ai/**` 与内容业务解耦（端口注入）。
 
+**定位重估（2026-12-19，提议待评审）**：Hertz 从「内容工厂」收缩为「素材加工台 + 图文排版内核」——
+依据本机数据（Studio 编排今天仍在用；采集/视频产线 8 月起零产出）见
+[`docs/specs/2026-12-19-hertz-reposition-shape.md`](docs/specs/2026-12-19-hertz-reposition-shape.md)；
+P0 已落 `capabilities.toml`（只声明 4 项核心能力）+ 契约判据。
+
 **下一阶段待点单（内容运营相关）**：情感垂类供给链修复（正文回填 / Reddit OAuth / 评分有效性）、
 栏目化运营与数据飞轮、发布策略、monoline 编辑卡顿、MD Studio 候选下一步；Electron 大版本升级
 仍是唯一高危待办。
@@ -51,7 +56,7 @@ D-238：`backend/ai/**` 与内容业务解耦（端口注入）。
 
 `bash scripts/verify.sh --quick`（2026-12-19，0.43.0 撤平台化后）：**ALL GATES PASSED**
 
-- 文档链接 → ruff → pytest **876** → mdcore tsc → mdcore **441** → 前端 tsc →
+- 文档链接 → ruff → pytest **879** → mdcore tsc → mdcore **441** → 前端 tsc →
   前端 vitest **386/386** → 前端 build（13s）；排版基线 18 张 `--quick` 跳过
 - 发版门禁 `scripts/release-check.sh`：**PASS**（源码 9 步含 18 张排版基线 → PyInstaller 固化 → 产物级门禁）
 - 日常快速迭代：`uv run pytest -m "not ffmpeg" -q`（真 ffmpeg 家族分层）
@@ -86,5 +91,5 @@ D-238：`backend/ai/**` 与内容业务解耦（端口注入）。
 
 ## 规模数字（改动后应重新核对）
 
-跟踪文件 **855**（含 app.toml）· docs 40 · 顶层目录 10 · 根级 md 5 · pytest **876** · mdcore **441** ·
+跟踪文件 **861**（含 app.toml）· docs 41 · 顶层目录 10 · 根级 md 5 · pytest **879** · mdcore **441** ·
 前端 **386** · 排版基线 18 张 · 门禁 9 步

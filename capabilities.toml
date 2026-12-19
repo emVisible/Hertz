@@ -1,0 +1,53 @@
+# Hertz 能力入口索引（Arborist CapabilityCatalog v1）
+#
+# 只声明「保留的核心能力」——定位重估后的边界（docs/specs/2026-12-19-hertz-reposition-shape.md）。
+# 不声明源头采集 / 视频工厂 / 发布策略 / 频道洞察 / monoline 等已退役方向。
+# 每条 entry.api 都必须能在 backend 真实路由表里找到（tests/test_capabilities_manifest.py 守）。
+
+version = 1
+
+[[capability]]
+id = "asset.library"
+title = "素材库：浏览、搜索、打标与整理"
+aliases = ["素材", "素材库", "素材管理", "library"]
+summary = "统一素材入口：浏览/搜索文件树、按标签筛选、重命名/去重/AI 整理、给文件打标与备注"
+preconditions = "Hertz 后端已启动（8787）"
+entry = { ui = "素材 → 素材", api = "GET /api/library/roots; GET /api/library/search; POST /api/library/tags" }
+side_effects = "标签写入 data 目录元数据；重命名/删除会改文件（需确认）"
+docs = "docs/USER_GUIDE.md"
+owner = "泽航"
+updated = "2026-12-19"
+
+[[capability]]
+id = "studio.content"
+title = "Studio 内容编排（事件流模板）"
+aliases = ["内容编排", "Studio", "事件流", "公众号文章"]
+summary = "按多阶段模板生成内容包：build_brief → director → writer → visual_director → editor → distribution → package，产物为 Markdown 文件"
+preconditions = "已配置 AI Provider 与可用的 chat 模型；plans 中有一条启用的计划"
+entry = { ui = "执行 → Studio 编排", api = "GET /api/studio/runs; POST /api/plans/{plan_id}/run" }
+side_effects = "写入 data/output/studio/<run>/ 文件与 ai_calls / phase_runs 等库表"
+docs = "docs/USER_GUIDE.md"
+owner = "泽航"
+updated = "2026-12-19"
+
+[[capability]]
+id = "typeset.mdstudio"
+title = "图文工坊：Markdown 排版与平台导出"
+aliases = ["图文工坊", "MD Studio", "排版", "导出图文"]
+summary = "以 @hertz/mdcore 排版内核把 Markdown 渲染为微信/知乎/小红书产物：主题、画布内编辑、卡片图组与批量出图"
+entry = { ui = "执行 → 图文工坊", api = "GET /api/layout; POST /api/layout" }
+side_effects = "保存排版稿与版本（layouts / layout_revisions）到自身库表"
+docs = "docs/MD_STUDIO.md"
+owner = "泽航"
+updated = "2026-12-19"
+
+[[capability]]
+id = "ai.base"
+title = "AI 底座：Provider、模型角色与用量成本"
+aliases = ["AI 底座", "模型配置", "Provider", "成本"]
+summary = "OpenAI 兼容 Provider（DeepSeek / 硅基流动 / OpenAI / OpenCode Go / Ollama 等）、角色模型路由、提示词模板与逐调用成本"
+entry = { ui = "设置 → AI", api = "GET /api/ai/providers; GET /api/ai/templates; GET /api/ai/costs" }
+side_effects = "Provider/模型/角色/提示词写入自身库表；API key 加密落库"
+docs = "docs/AI_BASE.md"
+owner = "泽航"
+updated = "2026-12-19"

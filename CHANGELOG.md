@@ -11,6 +11,21 @@
 
 ## [Unreleased]
 
+### 定位重估 P0：Hertz 收缩为「素材加工台 + 图文排版内核」（提议，待评审）
+
+- Shape 文档 `docs/specs/2026-12-19-hertz-reposition-shape.md`：用本机使用数据定方向——
+  Studio 编排 54 次 run（今天还在用）；视频流水线 download/score/produce/publish 最后一次都在 8 月；
+  items 9,861 条里 9,191 条 discovered（93% 从未处理）；channels / channel_insights / style_presets 全 0；
+  monoline 6 job、MD Studio layout 9 份
+- 推荐：素材为唯一主对象 + 加工预设（文字/图片/排版/配音/字幕/翻译/静音/直发）+ Studio 内容阶段模板；
+  不做源头采集、全自动视频工厂、账号策略/队列/审批、通用 agent 编排（Stoa）、记忆/知识库（Ametrine）、
+  Hub（Arborist）
+- 新增 `capabilities.toml`（Arborist 能力索引 v1）：只声明 4 项保留能力
+  `asset.library` / `studio.content` / `typeset.mdstudio` / `ai.base`，不声明退役方向
+- 新增 `tests/test_capabilities_manifest.py`（3 条）：Arborist 契约 schema、`entry.api` 对照
+  FastAPI 真实路由、退役关键词守卫；变异 3 组全红（坏路由 / 坏 docs / 声明 collect）
+- AGENTS 不变量 #11，PROJECT 记定位重估待评审；P1–P3（素材加工预设 / 入口收口 / Ametrine 协作）待拍板
+
 ### 导航瘦身：图文工坊并入执行、画布并入素材、成本控制并入设置
 
 - 左侧导航重排为两段：**上方 3 个**（看板 / 执行 / 编排），**下方** 素材 → 一条分割线 → 设置（贴底）；组内多余分割线移除
